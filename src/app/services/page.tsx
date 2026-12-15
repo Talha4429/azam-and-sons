@@ -4,11 +4,12 @@ import { company, services } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Services",
+  description: company.intro,
 };
 
 export default function ServicesPage() {
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
+    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
       <h1 className="font-heading text-3xl sm:text-4xl font-bold text-navy">
         Our Services
       </h1>

@@ -54,7 +54,7 @@ export default function TeamTabs({ team }: { team: TeamMember[] }) {
               tabIndex={isActive ? 0 : -1}
               onClick={() => setActiveIndex(index)}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`shrink-0 px-4 py-3 text-left border-b-2 transition-colors focus:outline-none ${
+              className={`shrink-0 px-4 py-3 text-left border-b-2 transition-colors ${
                 isActive
                   ? "border-brand text-brand bg-mist/60"
                   : "border-transparent text-navy hover:text-brand hover:bg-mist/30"

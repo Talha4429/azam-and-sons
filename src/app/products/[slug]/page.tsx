@@ -43,7 +43,7 @@ export default async function ProductDetailPage({
   const otherProducts = products.filter((item) => item.slug !== product.slug);
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
+    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
       <nav aria-label="Breadcrumb" className="text-sm text-steel">
         <Link href="/" className="hover:text-brand transition-colors">
           Home

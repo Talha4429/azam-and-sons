@@ -11,7 +11,7 @@ export default function Header() {
         <Link href="/" className="flex items-center gap-3">
           <Image
             src="/images/logo.png"
-            alt={company.name}
+            alt=""
             width={44}
             height={44}
             priority
@@ -41,7 +41,7 @@ export default function Header() {
                   <li key={product.slug}>
                     <Link
                       href={`/products/${product.slug}`}
-                      className="block px-4 py-2 text-sm text-navy hover:bg-mist hover:text-brand focus:bg-mist focus:text-brand focus:outline-none"
+                      className="block px-4 py-2 text-sm text-navy hover:bg-mist hover:text-brand focus:bg-mist focus:text-brand"
                     >
                       {product.name}
                     </Link>

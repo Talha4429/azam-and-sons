@@ -6,6 +6,7 @@ import { products } from "@/content/products";
 
 export const metadata: Metadata = {
   title: "Contact",
+  description: company.quoteLine,
 };
 
 export default async function ContactPage({
@@ -25,7 +26,7 @@ export default async function ContactPage({
   )}`;
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
+    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
       <h1 className="font-heading text-3xl sm:text-4xl font-bold text-navy">
         Contact Us
       </h1>

@@ -4,11 +4,12 @@ import { company, industries } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "About",
+  description: company.about[0],
 };
 
 export default function AboutPage() {
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
+    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
       <h1 className="font-heading text-3xl sm:text-4xl font-bold text-navy">
         About Azam &amp; Sons
       </h1>

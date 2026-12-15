@@ -6,11 +6,11 @@ import { products } from "@/content/products";
 
 export default function Home() {
   return (
-    <main>
+    <main id="main">
       <section className="relative min-h-[55vh] md:min-h-[70vh] flex items-center overflow-hidden">
         <Image
           src="/images/hero.jpg"
-          alt={company.name}
+          alt=""
           fill
           priority
           className="object-cover"

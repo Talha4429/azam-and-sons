@@ -71,7 +71,7 @@ export default function InquiryForm({
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand"
         />
         {state.errors?.name && (
           <p className="mt-1 text-xs text-red-600">{state.errors.name}</p>
@@ -91,7 +91,7 @@ export default function InquiryForm({
           type="text"
           value={company}
           onChange={(e) => setCompany(e.target.value)}
-          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand"
         />
         {state.errors?.company && (
           <p className="mt-1 text-xs text-red-600">{state.errors.company}</p>
@@ -113,7 +113,7 @@ export default function InquiryForm({
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+            className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand"
           />
           {state.errors?.phone && (
             <p className="mt-1 text-xs text-red-600">{state.errors.phone}</p>
@@ -134,7 +134,7 @@ export default function InquiryForm({
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+            className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand"
           />
           {state.errors?.email && (
             <p className="mt-1 text-xs text-red-600">{state.errors.email}</p>
@@ -154,7 +154,7 @@ export default function InquiryForm({
           name="product"
           value={product}
           onChange={(e) => setProduct(e.target.value)}
-          className="mt-1.5 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+          className="mt-1.5 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-navy focus:border-brand"
         >
           {products.map((item) => (
             <option key={item.slug} value={item.slug}>
@@ -182,7 +182,7 @@ export default function InquiryForm({
           required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand focus:outline-none"
+          className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy focus:border-brand"
         />
         {state.errors?.message && (
           <p className="mt-1 text-xs text-red-600">{state.errors.message}</p>
