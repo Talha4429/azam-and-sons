@@ -3,6 +3,8 @@ export const company = {
     tagline: "Where Quality Materials Meet Trusted Expertise.",
     intro:
         "Your industrial partner from product selection to project support. We are ready to assist every step of the way.",
+    quoteLine:
+        "Send us your requirements and we will get back to you with a quotation.",
     founded: 1990,
     about: [
         "Founded in 1990 by Mr. Muhammad Azam (late), Azam & Sons delivers reliable, cost-effective supply solutions backed by dependable customer service. Whether you are a small business, a large corporation or a government organization, we tailor our offering to your needs, on time and within budget.",

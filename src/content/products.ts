@@ -4,6 +4,7 @@ export type Product = {
     supply?: string;
     description: string;
     image?: string;
+    imageFit?: "cover" | "contain";
 };
 
 export const products: Product[] = [
@@ -58,6 +59,7 @@ export const products: Product[] = [
         description:
             "Packing seals the space between a valve stem or pump shaft and its housing, preventing leakage while still allowing movement.",
         image: "/images/products/packing-material.png",
+        imageFit: "contain",
     },
     {
         slug: "structure-material",
