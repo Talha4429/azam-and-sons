@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import ProductGallery from "@/components/ProductGallery";
 import { products } from "@/content/products";
+import { imageNote } from "@/content/site";
 
 export function generateStaticParams() {
   return products.map((product) => ({
@@ -62,25 +64,32 @@ export default async function ProductDetailPage({
 
       <div
         className={
-          product.image
+          product.image || (product.gallery && product.gallery.length > 0)
             ? "mt-8 grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 items-start"
             : "mt-8 max-w-2xl"
         }
       >
-        {product.image && (
-          <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-mist border border-gray-200">
-            <Image
-              src={product.image}
-              alt={product.name}
-              fill
-              priority
-              className={
-                product.imageFit === "contain"
-                  ? "object-contain p-6"
-                  : "object-cover"
-              }
-            />
+        {product.gallery && product.gallery.length > 0 ? (
+          <div>
+            <ProductGallery name={product.name} images={product.gallery} />
+            <p className="mt-2 text-xs text-steel">{imageNote}</p>
           </div>
+        ) : (
+          product.image && (
+            <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-mist border border-gray-200">
+              <Image
+                src={product.image}
+                alt={product.name}
+                fill
+                priority
+                className={
+                  product.imageFit === "contain"
+                    ? "object-contain p-6"
+                    : "object-cover"
+                }
+              />
+            </div>
+          )
         )}
 
         <div>

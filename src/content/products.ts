@@ -5,6 +5,7 @@ export type Product = {
     description: string;
     image?: string;
     imageFit?: "cover" | "contain";
+    gallery?: string[];
 };
 
 export const products: Product[] = [
@@ -15,7 +16,12 @@ export const products: Product[] = [
             "Carbon steel, stainless steel, mild steel, G.I. and more, from ¼″ to 24″ in all wall thicknesses and grades.",
         description:
             "Pipes convey liquids, gases and slurries, and are essential in water supply, oil and gas, chemical plants, HVAC and plumbing systems.",
-        image: "/images/products/pipe.jpg",
+        image: "/images/products/pipe/1.jpg",
+        gallery: [
+            "/images/products/pipe/1.jpg",
+            "/images/products/pipe/2.jpg",
+            "/images/products/pipe/3.jpg",
+        ],
     },
     {
         slug: "pipe-fittings",
@@ -24,7 +30,8 @@ export const products: Product[] = [
             "Elbows, tees, reducers, couplings, unions, crosses, caps, plugs, nipples and bends in forged, butt-weld, socket-weld and threaded types, from ¼″ to 24″.",
         description:
             "Fittings connect, redirect, branch, resize or terminate the flow in a piping system, in steel, copper, brass, PVC, CPVC, HDPE and cast iron.",
-        image: "/images/products/pipe-fittings.jpg",
+        image: "/images/products/pipe-fittings/2.jpg",
+        gallery: ["/images/products/pipe-fittings/2.jpg"],
     },
     {
         slug: "flanges",
@@ -33,7 +40,12 @@ export const products: Product[] = [
             "Weld neck, slip-on, socket weld, lap joint, threaded, blind, reducing, expander, orifice, spectacle blind and long weld neck flanges.",
         description:
             "Flanges join pipes, valves, pumps and equipment. They are bolted together and sealed with a gasket, which makes assembly, inspection and cleaning easy.",
-        image: "/images/products/flanges.jpg",
+        image: "/images/products/flanges/1.jpg",
+        gallery: [
+            "/images/products/flanges/1.jpg",
+            "/images/products/flanges/2.jpg",
+            "/images/products/flanges/3.jpg",
+        ],
     },
     {
         slug: "valves",
@@ -42,7 +54,11 @@ export const products: Product[] = [
             "Gate, globe, ball, butterfly, check (non-return), plug, diaphragm, pressure relief (safety), pinch and needle valves.",
         description:
             "Valves start, stop, regulate or direct the flow of liquids, gases and slurries in a piping system.",
-        image: "/images/products/valves.jpg",
+        image: "/images/products/valves/2.jpg",
+        gallery: [
+            "/images/products/valves/2.jpg",
+            "/images/products/valves/3.jpg",
+        ],
     },
     {
         slug: "control-valves",

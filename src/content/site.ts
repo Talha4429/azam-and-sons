@@ -1,3 +1,10 @@
+export const heroImages = [
+    { src: "/images/hero/hero-1.jpg" },
+    { src: "/images/hero/hero-2.jpg" },
+    { src: "/images/hero/hero-3.jpg" },
+    { src: "/images/hero/hero-4.jpg" },
+];
+
 export const company = {
     name: "Azam & Sons",
     tagline: "Where Quality Materials Meet Trusted Expertise.",
@@ -67,3 +74,6 @@ export const team: TeamMember[] = [
     { name: "Fatima Rafique Butt", role: "Sales Staff", phones: ["+92 326 8406751"], email: "email@example.com" },
     { name: "Imran Azam", role: "Technical Expert", phones: ["+92 323 4241940"], email: "email@example.com" },
 ];
+
+export const imageNote =
+    "Images are for illustration only. Please contact us for exact specifications and availability.";

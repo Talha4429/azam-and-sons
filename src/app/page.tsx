@@ -1,21 +1,14 @@
-import Image from "next/image";
 import Link from "next/link";
+import HeroCarousel from "@/components/HeroCarousel";
 import ProductCard from "@/components/ProductCard";
-import { company, contact, industries } from "@/content/site";
+import { company, contact, heroImages, industries } from "@/content/site";
 import { products } from "@/content/products";
 
 export default function Home() {
   return (
     <main id="main">
       <section className="relative min-h-[55vh] md:min-h-[70vh] flex items-center overflow-hidden">
-        <Image
-          src="/images/hero.jpg"
-          alt=""
-          fill
-          priority
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-navy/70" />
+        <HeroCarousel images={heroImages} />
         <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-16 md:py-24">
           <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold text-white max-w-3xl leading-tight">
             {company.tagline}
