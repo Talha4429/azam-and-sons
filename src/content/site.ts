@@ -48,3 +48,22 @@ export const brands = [
     { name: "Toyo", logo: "/images/brands/toyo.png" },
     { name: "Crane", logo: "/images/brands/crane.png" },
 ];
+
+export type TeamMember = {
+    name: string;
+    role: string;
+    phones: string[];
+    email: string;
+};
+
+export const teamIntro =
+    "We have professional staff with prompt action and decision-making skills. Please don't hesitate to contact us for any professional inquiry.";
+
+export const team: TeamMember[] = [
+    { name: "Irfan Azam", role: "Administrative Matters", phones: ["+92 300 4209589", "+92 323 4209589"], email: "email@example.com" },
+    { name: "Hafiz Muhammad Gulsher", role: "Sales Staff", phones: ["+92 319 6027700"], email: "email@example.com" },
+    { name: "Umar Rehman", role: "Sales Staff", phones: ["+92 326 5209043"], email: "email@example.com" },
+    { name: "Mahnoor Naveed", role: "Sales Staff", phones: ["+92 326 8406750"], email: "email@example.com" },
+    { name: "Fatima Rafique Butt", role: "Sales Staff", phones: ["+92 326 8406751"], email: "email@example.com" },
+    { name: "Imran Azam", role: "Technical Expert", phones: ["+92 323 4241940"], email: "email@example.com" },
+];

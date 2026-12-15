@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import InquiryForm from "@/components/InquiryForm";
-import { company, contact } from "@/content/site";
+import TeamTabs from "@/components/TeamTabs";
+import { company, contact, team, teamIntro } from "@/content/site";
 import { products } from "@/content/products";
 
 export const metadata: Metadata = {
@@ -99,6 +100,16 @@ export default async function ContactPage({
 
         <InquiryForm defaultProduct={matchedProduct} />
       </div>
+
+      <section className="mt-16 pt-12 border-t border-gray-200">
+        <h2 className="font-heading text-2xl sm:text-3xl font-bold text-navy">
+          Our team
+        </h2>
+        <p className="mt-3 text-steel max-w-2xl leading-relaxed">
+          {teamIntro}
+        </p>
+        <TeamTabs team={team} />
+      </section>
     </main>
   );
 }
