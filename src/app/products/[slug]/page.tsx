@@ -108,6 +108,58 @@ export default async function ProductDetailPage({
             </div>
           )}
 
+          {product.types && product.types.length > 0 && (
+            <div className="mt-6">
+              <h2 className="font-heading text-lg font-semibold text-navy">
+                {product.typesHeading ?? "Types"}
+              </h2>
+              <div className="mt-3 space-y-4">
+                {product.types.map((type) => (
+                  <div key={type.name}>
+                    <h3 className="font-heading font-semibold text-navy">
+                      {type.name}
+                    </h3>
+                    {type.description && (
+                      <p className="mt-1 text-sm text-steel leading-relaxed">
+                        {type.description}
+                      </p>
+                    )}
+                    {type.items && type.items.length > 0 && (
+                      <ul className="mt-1 list-disc pl-5 space-y-1 text-sm text-steel leading-relaxed">
+                        {type.items.map((item) => (
+                          <li key={item.name}>
+                            <span className="font-semibold text-navy">
+                              {item.name}:
+                            </span>{" "}
+                            {item.description}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {type.examples && type.examples.length > 0 && (
+                      <p className="mt-1 text-sm text-steel leading-relaxed">
+                        Examples: {type.examples.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {product.summary && product.summary.length > 0 && (
+            <div className="mt-6">
+              <h2 className="font-heading text-lg font-semibold text-navy">
+                In short
+              </h2>
+              <ul className="mt-2 space-y-1 text-sm text-steel leading-relaxed">
+                {product.summary.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Link
               href={`/contact?product=${product.slug}`}
