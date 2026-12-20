@@ -23,7 +23,7 @@ export const products: Product[] = [
         slug: "pipe",
         name: "Pipes",
         supply:
-            "Carbon steel, stainless steel, mild steel, G.I. and more, from ¼″ to 24″ in all wall thicknesses and grades.",
+            "Carbon steel, stainless steel, mild steel, G.I. and more, from ½″ to 24″ in all wall thicknesses and grades.",
         description:
             "Pipes convey liquids, gases and slurries, and are essential in water supply, oil and gas, chemical plants, HVAC and plumbing systems.",
         image: "/images/products/pipe/1.jpg",
