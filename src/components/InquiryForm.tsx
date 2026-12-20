@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { products } from "@/content/products";
-import { sendInquiry, type InquiryState } from "@/app/contact/actions";
+import { sendInquiry, type InquiryState } from "@/app/(site)/contact/actions";
 
 const initialState: InquiryState = {
   status: "idle",

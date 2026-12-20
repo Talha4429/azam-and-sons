@@ -1,11 +1,15 @@
 import Link from "next/link";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
 export default function NotFound() {
   return (
-    <main
-      id="main"
-      className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 py-20 w-full flex flex-col items-start justify-center"
-    >
+    <>
+      <Header />
+      <main
+        id="main"
+        className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 py-20 w-full flex flex-col items-start justify-center"
+      >
       <p className="text-sm font-semibold uppercase tracking-wider text-brand">
         404
       </p>
@@ -30,5 +34,7 @@ export default function NotFound() {
         </Link>
       </div>
     </main>
+      <Footer />
+    </>
   );
 }
