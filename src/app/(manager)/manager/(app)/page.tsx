@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { serverApiFetch } from "@/lib/server-api";
-import type { ManagerUser } from "@/lib/manager/types";
+import { getCurrentUser } from "@/lib/server-api";
 
 const documentCategories = [
   {
@@ -26,7 +25,7 @@ const documentCategories = [
 ];
 
 export default async function ManagerDashboardPage() {
-  const me = await serverApiFetch<ManagerUser>("/api/auth/me/");
+  const me = await getCurrentUser();
   const displayName = me.ok
     ? me.data.full_name || me.data.username
     : "Manager";

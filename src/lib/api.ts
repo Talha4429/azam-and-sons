@@ -1,14 +1,19 @@
+export type FieldErrors = Record<string, string | string[]>;
+export type LineErrorMap = Record<string, string | string[]>;
+
 export class ApiError extends Error {
   status: number;
   detail: string;
-  errors?: Record<string, string | string[]>;
+  errors?: FieldErrors;
+  lineErrors?: LineErrorMap[];
   hasDetail: boolean;
 
   constructor(
     status: number,
     detail: string,
-    errors?: Record<string, string | string[]>,
-    hasDetail = true
+    errors?: FieldErrors,
+    hasDetail = true,
+    lineErrors?: LineErrorMap[]
   ) {
     super(detail);
     this.name = "ApiError";
@@ -16,7 +21,60 @@ export class ApiError extends Error {
     this.detail = detail;
     this.errors = errors;
     this.hasDetail = hasDetail;
+    this.lineErrors = lineErrors;
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractFieldErrors(source: Record<string, unknown>): {
+  fieldErrors: FieldErrors;
+  lineErrors?: LineErrorMap[];
+  firstMessage?: string;
+} {
+  const fieldErrors: FieldErrors = {};
+  let lineErrors: LineErrorMap[] | undefined;
+  let firstMessage: string | undefined;
+
+  for (const [key, val] of Object.entries(source)) {
+    if (key === "detail") {
+      continue;
+    }
+    if (key === "lines" && Array.isArray(val)) {
+      lineErrors = val.map((item) => {
+        if (!isPlainObject(item)) return {};
+        const rowErrors: LineErrorMap = {};
+        for (const [fieldKey, fieldVal] of Object.entries(item)) {
+          if (typeof fieldVal === "string") {
+            rowErrors[fieldKey] = fieldVal;
+            if (!firstMessage) firstMessage = fieldVal;
+          } else if (Array.isArray(fieldVal)) {
+            const msgs = fieldVal.filter((m): m is string => typeof m === "string");
+            if (msgs.length > 0) {
+              rowErrors[fieldKey] = msgs;
+              if (!firstMessage) firstMessage = msgs[0];
+            }
+          }
+        }
+        return rowErrors;
+      });
+      continue;
+    }
+    if (typeof val === "string") {
+      fieldErrors[key] = val;
+      if (!firstMessage) firstMessage = val;
+    } else if (Array.isArray(val)) {
+      const msgs = val.filter((m): m is string => typeof m === "string");
+      if (msgs.length > 0) {
+        fieldErrors[key] = msgs;
+        if (!firstMessage) firstMessage = msgs[0];
+      }
+    }
+  }
+
+  return { fieldErrors, lineErrors, firstMessage };
 }
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -80,17 +138,32 @@ export async function apiFetch<T>(
   const payload = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
+    const payloadObj = isPlainObject(payload) ? payload : null;
     const hasDetail = Boolean(
-      payload && typeof payload.detail === "string" && payload.detail
+      payloadObj && typeof payloadObj.detail === "string" && payloadObj.detail
     );
+
+    const errorSource =
+      payloadObj && isPlainObject(payloadObj.errors)
+        ? payloadObj.errors
+        : payloadObj;
+
+    const extracted = errorSource
+      ? extractFieldErrors(errorSource)
+      : { fieldErrors: {}, lineErrors: undefined, firstMessage: undefined };
+
     const detail = hasDetail
-      ? (payload.detail as string)
-      : `Request failed with status ${response.status}.`;
-    const errors =
-      payload && payload.errors && typeof payload.errors === "object"
-        ? (payload.errors as Record<string, string | string[]>)
-        : undefined;
-    throw new ApiError(response.status, detail, errors, hasDetail);
+      ? (payloadObj!.detail as string)
+      : extracted.firstMessage || `Request failed with status ${response.status}.`;
+
+    const hasFieldErrors = Object.keys(extracted.fieldErrors).length > 0;
+    throw new ApiError(
+      response.status,
+      detail,
+      hasFieldErrors ? extracted.fieldErrors : undefined,
+      hasDetail,
+      extracted.lineErrors
+    );
   }
 
   return payload as T;

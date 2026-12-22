@@ -34,7 +34,10 @@ const STATUS_OPTIONS: Array<{ value: "" | DocumentStatus; label: string }> = [
   { value: "superseded", label: "Superseded" },
 ];
 
-export default function DocumentsList() {
+const CREATE_ROLES = new Set(["admin", "manager", "accountant", "data_entry"]);
+
+export default function DocumentsList({ userRole }: { userRole: string }) {
+  const canCreate = CREATE_ROLES.has(userRole.toLowerCase());
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -171,18 +174,28 @@ export default function DocumentsList() {
             Documents
           </h1>
 
-          <div className="w-full sm:w-72">
-            <label htmlFor="document-search" className="sr-only">
-              Search documents
-            </label>
-            <input
-              id="document-search"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search number or party..."
-              className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm text-navy placeholder:text-steel"
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="w-full sm:w-72">
+              <label htmlFor="document-search" className="sr-only">
+                Search documents
+              </label>
+              <input
+                id="document-search"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search number or party..."
+                className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm text-navy placeholder:text-steel"
+              />
+            </div>
+            {canCreate && (
+              <Link
+                href="/manager/documents/new"
+                className="rounded bg-brand px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors text-center whitespace-nowrap"
+              >
+                New quotation
+              </Link>
+            )}
           </div>
         </div>
 

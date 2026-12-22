@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
+import type { ManagerUser } from "@/lib/manager/types";
 
 export type ServerApiResult<T> =
   | { ok: true; data: T }
@@ -69,3 +71,7 @@ export async function serverApiFetch<T>(
 
   return { ok: true, data: payload as T };
 }
+
+export const getCurrentUser = cache(async () => {
+  return serverApiFetch<ManagerUser>("/api/auth/me/");
+});

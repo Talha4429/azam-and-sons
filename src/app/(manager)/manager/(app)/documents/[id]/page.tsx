@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { serverApiFetch } from "@/lib/server-api";
+import { getCurrentUser, serverApiFetch } from "@/lib/server-api";
 import {
   formatDate,
   formatDocNumber,
@@ -9,6 +9,7 @@ import {
   getStatusBadge,
 } from "@/lib/manager/format";
 import type { DocumentDetail } from "@/lib/manager/types";
+import DocumentActions from "@/components/manager/DocumentActions";
 
 export default async function ManagerDocumentDetailPage({
   params,
@@ -16,9 +17,12 @@ export default async function ManagerDocumentDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const result = await serverApiFetch<DocumentDetail>(
-    `/api/documents/${encodeURIComponent(id)}/`
-  );
+  const [result, me] = await Promise.all([
+    serverApiFetch<DocumentDetail>(
+      `/api/documents/${encodeURIComponent(id)}/`
+    ),
+    getCurrentUser(),
+  ]);
 
   if (!result.ok) {
     if (result.status === 404) {
@@ -35,34 +39,41 @@ export default async function ManagerDocumentDetailPage({
   }
 
   const doc = result.data;
+  const userRole = me.ok ? me.data.role : "";
   const badge = getStatusBadge(doc.status);
   const isPo = doc.document_type === "po";
   const showPrices = doc.document_type !== "dc";
 
-  const partyName = doc.party?.name ?? doc.party_name ?? "—";
-  const partyAddress = doc.party?.address ?? doc.party_address;
-  const partyCity = doc.party?.city ?? doc.party_city;
-  const partyPhone = doc.party?.phone ?? doc.party_phone;
-  const partyEmail = doc.party?.email ?? doc.party_email;
-  const partyNtn = doc.party?.ntn ?? doc.party_ntn;
-  const partyStrn = doc.party?.strn ?? doc.party_strn;
-
   const extraFields = [
     { label: "Inquiry Reference", value: doc.inquiry_reference },
+    {
+      label: "Inquiry Date",
+      value: doc.inquiry_date ? formatDate(doc.inquiry_date) : null,
+    },
     { label: "Customer PO Number", value: doc.customer_po_number },
+    {
+      label: "Customer PO Date",
+      value: doc.customer_po_date ? formatDate(doc.customer_po_date) : null,
+    },
     { label: "Bilty Number", value: doc.bilty_number },
     {
       label: "Bilty Date",
       value: doc.bilty_date ? formatDate(doc.bilty_date) : null,
     },
-    { label: "Transporter", value: doc.transporter },
+    { label: "Bilty Through", value: doc.bilty_through },
     { label: "GST Invoice Number", value: doc.gst_invoice_number },
+    {
+      label: "GST Invoice Date",
+      value: doc.gst_invoice_date ? formatDate(doc.gst_invoice_date) : null,
+    },
   ].filter((field) => Boolean(field.value));
+
+  const gstLabel = doc.gst_rate ? `GST (${doc.gst_rate}%)` : "GST";
 
   const totalsRows = [
     { label: "Subtotal", value: doc.subtotal },
     { label: "Discount", value: doc.discount },
-    { label: "GST", value: doc.gst },
+    { label: gstLabel, value: doc.gst_amount },
     { label: "Freight", value: doc.freight },
     { label: "Total", value: doc.total, isTotal: true },
   ].filter(
@@ -71,7 +82,7 @@ export default async function ManagerDocumentDetailPage({
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/manager/documents"
           className="text-sm font-medium text-brand hover:text-brand-dark hover:underline"
@@ -101,18 +112,44 @@ export default async function ManagerDocumentDetailPage({
           </div>
         </div>
 
+        <DocumentActions
+          documentId={doc.id}
+          documentType={doc.document_type}
+          status={doc.status}
+          isPosted={Boolean(doc.posted_at)}
+          userRole={userRole}
+        />
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
           <div className="space-y-1.5">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-steel">
               Party Details
             </h2>
-            <p className="font-semibold text-navy">{partyName}</p>
-            {partyAddress && <p className="text-steel">{partyAddress}</p>}
-            {partyCity && <p className="text-steel">{partyCity}</p>}
-            {partyPhone && <p className="text-steel">Phone: {partyPhone}</p>}
-            {partyEmail && <p className="text-steel">Email: {partyEmail}</p>}
-            {partyNtn && <p className="text-steel">NTN: {partyNtn}</p>}
-            {partyStrn && <p className="text-steel">STRN: {partyStrn}</p>}
+            <p className="font-semibold text-navy">{doc.party_name || "—"}</p>
+            {doc.party_address && (
+              <p className="text-steel">{doc.party_address}</p>
+            )}
+            {doc.party_phone && (
+              <p className="text-steel">Phone: {doc.party_phone}</p>
+            )}
+            {doc.party_fax && (
+              <p className="text-steel">Fax: {doc.party_fax}</p>
+            )}
+            {doc.party_ntn && (
+              <p className="text-steel">NTN: {doc.party_ntn}</p>
+            )}
+            {doc.party_gst && (
+              <p className="text-steel">GST: {doc.party_gst}</p>
+            )}
+            {doc.contact_name && (
+              <p className="text-steel pt-1">
+                Contact: {doc.contact_name}
+                {doc.contact_designation
+                  ? ` (${doc.contact_designation})`
+                  : ""}
+                {doc.contact_email ? ` — ${doc.contact_email}` : ""}
+              </p>
+            )}
           </div>
 
           {extraFields.length > 0 && (
@@ -131,6 +168,15 @@ export default async function ManagerDocumentDetailPage({
             </div>
           )}
         </div>
+
+        {doc.notes && (
+          <div className="border-t border-gray-200 pt-4 text-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-steel">
+              Notes
+            </h2>
+            <p className="mt-1 text-navy whitespace-pre-wrap">{doc.notes}</p>
+          </div>
+        )}
       </section>
 
       <section className="rounded-lg border border-gray-200 bg-white overflow-hidden">
@@ -188,14 +234,16 @@ export default async function ManagerDocumentDetailPage({
                 doc.lines.map((line, index) => (
                   <tr key={line.id}>
                     <td className="px-4 py-3 text-steel whitespace-nowrap">
-                      {line.serial_no ?? line.s_no ?? index + 1}
+                      {line.line_no ?? index + 1}
                     </td>
-                    <td className="px-4 py-3 text-navy">{line.description}</td>
+                    <td className="px-4 py-3 text-navy whitespace-pre-wrap">
+                      {line.description}
+                    </td>
                     <td className="px-4 py-3 text-right text-navy whitespace-nowrap">
                       {line.quantity}
                     </td>
                     <td className="px-4 py-3 text-steel whitespace-nowrap">
-                      {line.unit}
+                      {line.unit_name || "—"}
                     </td>
                     {showPrices && (
                       <>
@@ -256,12 +304,14 @@ export default async function ManagerDocumentDetailPage({
         </section>
       )}
 
-      {doc.terms && (
+      {doc.terms_text && (
         <section className="rounded-lg border border-gray-200 bg-white p-6 space-y-2">
           <h2 className="font-heading text-lg font-semibold text-navy">
             Terms &amp; Conditions
           </h2>
-          <p className="text-sm text-steel whitespace-pre-wrap">{doc.terms}</p>
+          <p className="text-sm text-steel whitespace-pre-wrap">
+            {doc.terms_text}
+          </p>
         </section>
       )}
 
@@ -316,30 +366,25 @@ export default async function ManagerDocumentDetailPage({
             Event History
           </h2>
           <ul className="divide-y divide-gray-200 text-sm">
-            {doc.events.map((ev) => {
-              const title = ev.action || ev.event_type || "Event";
-              const actor = ev.actor || ev.user;
-              const details = ev.description || ev.note;
-              return (
-                <li
-                  key={ev.id}
-                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
-                >
-                  <div>
-                    <span className="font-medium text-navy">{title}</span>
-                    {actor && (
-                      <span className="text-steel"> by {actor}</span>
-                    )}
-                    {details && (
-                      <p className="text-steel text-xs mt-0.5">{details}</p>
-                    )}
-                  </div>
-                  <span className="text-xs text-steel whitespace-nowrap">
-                    {formatDate(ev.created_at)}
-                  </span>
-                </li>
-              );
-            })}
+            {doc.events.map((ev) => (
+              <li
+                key={ev.id}
+                className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
+              >
+                <div>
+                  <span className="font-medium text-navy">{ev.action}</span>
+                  {ev.username && (
+                    <span className="text-steel"> by {ev.username}</span>
+                  )}
+                  {ev.note && (
+                    <p className="text-steel text-xs mt-0.5">{ev.note}</p>
+                  )}
+                </div>
+                <span className="text-xs text-steel whitespace-nowrap">
+                  {formatDate(ev.created_at)}
+                </span>
+              </li>
+            ))}
           </ul>
         </section>
       )}

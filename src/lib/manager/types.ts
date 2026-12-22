@@ -14,9 +14,15 @@ export interface DocumentListItem {
   number: string;
   revision: number;
   document_type: DocumentType;
+  party: number;
   party_name: string;
   date: string;
   status: DocumentStatus;
+  subtotal?: string | null;
+  discount?: string | null;
+  gst_rate?: string | null;
+  gst_amount?: string | null;
+  freight?: string | null;
   total: string | null;
 }
 
@@ -36,25 +42,24 @@ export interface DocumentLineProgress {
 
 export interface DocumentLine {
   id: number;
-  serial_no?: number;
-  s_no?: number;
+  line_no: number;
+  item?: number | null;
   description: string;
   quantity: string;
-  unit: string;
+  unit: number | null;
+  unit_name?: string | null;
   rate?: string | null;
   amount?: string | null;
   packing?: string | null;
+  source_line?: number | null;
   progress?: DocumentLineProgress | null;
 }
 
 export interface DocumentEvent {
   id: number;
-  event_type?: string;
-  action?: string;
-  description?: string;
+  action: string;
+  username?: string;
   note?: string;
-  actor?: string;
-  user?: string;
   created_at: string;
 }
 
@@ -64,17 +69,7 @@ export interface DocumentRef {
   revision: number;
   document_type: DocumentType;
   status?: DocumentStatus;
-}
-
-export interface DocumentParty {
-  id?: number;
-  name?: string;
-  address?: string | null;
-  city?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  ntn?: string | null;
-  strn?: string | null;
+  date?: string;
 }
 
 export interface DocumentDetail {
@@ -84,28 +79,75 @@ export interface DocumentDetail {
   document_type: DocumentType;
   date: string;
   status: DocumentStatus;
-  party?: DocumentParty | null;
-  party_name?: string;
+  party: number;
+  party_name: string;
   party_address?: string | null;
-  party_city?: string | null;
   party_phone?: string | null;
-  party_email?: string | null;
+  party_fax?: string | null;
   party_ntn?: string | null;
-  party_strn?: string | null;
+  party_gst?: string | null;
+  contact?: number | null;
+  contact_name?: string | null;
+  contact_designation?: string | null;
+  contact_email?: string | null;
+  project?: number | null;
+  terms_text?: string | null;
+  notes?: string | null;
   inquiry_reference?: string | null;
+  inquiry_date?: string | null;
   customer_po_number?: string | null;
+  customer_po_date?: string | null;
   bilty_number?: string | null;
   bilty_date?: string | null;
-  transporter?: string | null;
+  bilty_through?: string | null;
   gst_invoice_number?: string | null;
+  gst_invoice_date?: string | null;
+  finalized_at?: string | null;
+  posted_at?: string | null;
   subtotal?: string | null;
   discount?: string | null;
-  gst?: string | null;
+  gst_rate?: string | null;
+  gst_amount?: string | null;
   freight?: string | null;
   total?: string | null;
-  terms?: string | null;
   lines: DocumentLine[];
   events: DocumentEvent[];
   parent?: DocumentRef | null;
   children?: DocumentRef[];
+}
+
+export interface PartyContact {
+  id: number;
+  name: string;
+  designation?: string | null;
+  email?: string | null;
+  phone?: string | null;
+}
+
+export interface Party {
+  id: number;
+  name: string;
+  category?: number | null;
+  is_customer: boolean;
+  is_supplier: boolean;
+  address?: string | null;
+  phone?: string | null;
+  fax?: string | null;
+  email?: string | null;
+  ntn_number?: string | null;
+  gst_number?: string | null;
+  is_active: boolean;
+  contacts: PartyContact[];
+}
+
+export interface Unit {
+  id: number;
+  name: string;
+  short_name: string;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  is_active: boolean;
 }

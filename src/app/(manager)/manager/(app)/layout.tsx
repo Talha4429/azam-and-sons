@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { serverApiFetch } from "@/lib/server-api";
-import type { ManagerUser } from "@/lib/manager/types";
+import { getCurrentUser } from "@/lib/server-api";
 import { formatRole } from "@/lib/manager/format";
 import LogoutButton from "./LogoutButton";
 
@@ -18,7 +17,7 @@ export default async function ManagerAppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const me = await serverApiFetch<ManagerUser>("/api/auth/me/");
+  const me = await getCurrentUser();
 
   if (!me.ok) {
     if (me.status === 401 || me.status === 403) {

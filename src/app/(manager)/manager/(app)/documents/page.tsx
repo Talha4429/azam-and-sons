@@ -1,7 +1,11 @@
 import { Suspense } from "react";
+import { getCurrentUser } from "@/lib/server-api";
 import DocumentsList from "./DocumentsList";
 
-export default function ManagerDocumentsPage() {
+export default async function ManagerDocumentsPage() {
+  const me = await getCurrentUser();
+  const userRole = me.ok ? me.data.role : "";
+
   return (
     <Suspense
       fallback={
@@ -10,7 +14,7 @@ export default function ManagerDocumentsPage() {
         </div>
       }
     >
-      <DocumentsList />
+      <DocumentsList userRole={userRole} />
     </Suspense>
   );
 }
