@@ -101,3 +101,23 @@ export function getLocalTodayIso(): string {
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+export function sanitizeDecimal(value: string): string {
+  const cleaned = value.replace(/[^0-9.]/g, "");
+  const dotIndex = cleaned.indexOf(".");
+  if (dotIndex === -1) {
+    return cleaned;
+  }
+  return (
+    cleaned.slice(0, dotIndex + 1) +
+    cleaned.slice(dotIndex + 1).replace(/\./g, "")
+  );
+}
+
+export function firstErrorText(
+  val: string | string[] | undefined
+): string | null {
+  if (!val) return null;
+  if (typeof val === "string") return val;
+  return val[0] ?? null;
+}

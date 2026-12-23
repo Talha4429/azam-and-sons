@@ -44,6 +44,12 @@ export default async function ManagerDocumentDetailPage({
   const isPo = doc.document_type === "po";
   const showPrices = doc.document_type !== "dc";
 
+  const postedBy =
+    doc.posted_by_username ??
+    (typeof doc.posted_by === "string" ? doc.posted_by : null) ??
+    doc.events?.find((ev) => ev.action === "post")?.username ??
+    null;
+
   const extraFields = [
     { label: "Inquiry Reference", value: doc.inquiry_reference },
     {
@@ -65,6 +71,14 @@ export default async function ManagerDocumentDetailPage({
     {
       label: "GST Invoice Date",
       value: doc.gst_invoice_date ? formatDate(doc.gst_invoice_date) : null,
+    },
+    {
+      label: "Posted Date",
+      value: doc.posted_at ? formatDate(doc.posted_at) : null,
+    },
+    {
+      label: "Posted By",
+      value: doc.posted_at ? postedBy : null,
     },
   ].filter((field) => Boolean(field.value));
 

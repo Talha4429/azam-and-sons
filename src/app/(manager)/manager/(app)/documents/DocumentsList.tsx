@@ -35,9 +35,12 @@ const STATUS_OPTIONS: Array<{ value: "" | DocumentStatus; label: string }> = [
 ];
 
 const CREATE_ROLES = new Set(["admin", "manager", "accountant", "data_entry"]);
+const BILL_CREATE_ROLES = new Set(["admin", "manager", "accountant"]);
 
 export default function DocumentsList({ userRole }: { userRole: string }) {
-  const canCreate = CREATE_ROLES.has(userRole.toLowerCase());
+  const role = userRole.toLowerCase();
+  const canCreate = CREATE_ROLES.has(role);
+  const canCreateBill = BILL_CREATE_ROLES.has(role);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -188,6 +191,14 @@ export default function DocumentsList({ userRole }: { userRole: string }) {
                 className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm text-navy placeholder:text-steel"
               />
             </div>
+            {currentType === "bill" && canCreateBill && (
+              <Link
+                href="/manager/documents/create-bill"
+                className="rounded border border-brand bg-white px-4 py-1.5 text-sm font-medium text-brand hover:bg-mist transition-colors text-center whitespace-nowrap"
+              >
+                New bill from DCs
+              </Link>
+            )}
             {canCreate && (
               <Link
                 href="/manager/documents/new"

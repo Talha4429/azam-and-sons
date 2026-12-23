@@ -60,13 +60,21 @@ export default function DocumentActions({
   const role = userRole.toLowerCase();
   const isAdmin = role === "admin";
 
-  const showEdit = status === "draft" && documentType === "quotation";
+  const showEdit = status === "draft";
   const showVoid = status === "draft" && DRAFT_VOID_ROLES.has(role);
   const showFinalize = status === "draft" && isAdmin;
 
   const showCreatePo =
     status === "finalized" &&
     documentType === "quotation" &&
+    QUOTATION_FLOW_ROLES.has(role);
+  const showCreateDc =
+    status === "finalized" &&
+    documentType === "po" &&
+    QUOTATION_FLOW_ROLES.has(role);
+  const showCreateBill =
+    status === "finalized" &&
+    documentType === "dc" &&
     QUOTATION_FLOW_ROLES.has(role);
   const showRevise =
     status === "finalized" &&
@@ -84,6 +92,8 @@ export default function DocumentActions({
     showVoid ||
     showFinalize ||
     showCreatePo ||
+    showCreateDc ||
+    showCreateBill ||
     showRevise ||
     showPost ||
     showDefinalize;
@@ -306,6 +316,24 @@ export default function DocumentActions({
             >
               Create PO
             </button>
+          )}
+
+          {showCreateDc && (
+            <Link
+              href={`/manager/documents/${documentId}/create-dc`}
+              className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
+            >
+              Create DC
+            </Link>
+          )}
+
+          {showCreateBill && (
+            <Link
+              href={`/manager/documents/create-bill?dc=${documentId}`}
+              className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
+            >
+              Create bill
+            </Link>
           )}
 
           {showRevise && (

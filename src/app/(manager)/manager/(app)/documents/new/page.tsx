@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { serverApiFetch } from "@/lib/server-api";
 import type { PaginatedResponse, Project, Unit } from "@/lib/manager/types";
-import QuotationForm from "@/components/manager/QuotationForm";
+import DocumentForm from "@/components/manager/DocumentForm";
 
 export default async function NewQuotationPage() {
   const [unitsRes, projectsRes] = await Promise.all([
@@ -39,7 +39,12 @@ export default async function NewQuotationPage() {
         </div>
       </div>
 
-      <QuotationForm mode="create" units={units} projects={projects} />
+      <DocumentForm
+        mode="create"
+        documentType="quotation"
+        units={units}
+        projects={projects}
+      />
     </div>
   );
 }

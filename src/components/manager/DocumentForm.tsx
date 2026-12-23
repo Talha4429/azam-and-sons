@@ -4,14 +4,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, type FieldErrors, type LineErrorMap } from "@/lib/api";
-import { getLocalTodayIso } from "@/lib/manager/format";
+import {
+  firstErrorText,
+  getLocalTodayIso,
+  sanitizeDecimal,
+} from "@/lib/manager/format";
 import type {
   DocumentDetail,
-  PaginatedResponse,
   Party,
   Project,
   Unit,
 } from "@/lib/manager/types";
+import PartyPicker from "./PartyPicker";
 
 interface LineDraft {
   key: string;
@@ -22,18 +26,6 @@ interface LineDraft {
   rate: string;
 }
 
-function sanitizeDecimal(value: string): string {
-  const cleaned = value.replace(/[^0-9.]/g, "");
-  const dotIndex = cleaned.indexOf(".");
-  if (dotIndex === -1) {
-    return cleaned;
-  }
-  return (
-    cleaned.slice(0, dotIndex + 1) +
-    cleaned.slice(dotIndex + 1).replace(/\./g, "")
-  );
-}
-
 function findDefaultUnitId(units: Unit[]): string {
   const nos = units.find(
     (u) =>
@@ -41,12 +33,6 @@ function findDefaultUnitId(units: Unit[]): string {
       u.short_name.trim().toLowerCase() === "nos"
   );
   return nos ? String(nos.id) : "";
-}
-
-function firstErrorText(val: string | string[] | undefined): string | null {
-  if (!val) return null;
-  if (typeof val === "string") return val;
-  return val[0] ?? null;
 }
 
 function createEmptyLine(key: string, defaultUnitId: string): LineDraft {
@@ -59,14 +45,16 @@ function createEmptyLine(key: string, defaultUnitId: string): LineDraft {
   };
 }
 
-export default function QuotationForm({
+export default function DocumentForm({
   mode,
+  documentType,
   initialDocument,
   initialParty,
   units,
   projects,
 }: {
   mode: "create" | "edit";
+  documentType: "quotation" | "po";
   initialDocument?: DocumentDetail;
   initialParty?: Party | null;
   units: Unit[];
@@ -86,15 +74,12 @@ export default function QuotationForm({
   const [selectedParty, setSelectedParty] = useState<Party | null>(
     initialParty ?? null
   );
-  const [partyQuery, setPartyQuery] = useState(
-    initialParty?.name ?? initialDocument?.party_name ?? ""
-  );
-  const [partyResults, setPartyResults] = useState<Party[]>([]);
-  const [partySearching, setPartySearching] = useState(false);
-  const [partyDropdownOpen, setPartyDropdownOpen] = useState(false);
 
   const initialContactId = (() => {
-    if (initialDocument?.contact !== undefined && initialDocument.contact !== null) {
+    if (
+      initialDocument?.contact !== undefined &&
+      initialDocument.contact !== null
+    ) {
       return String(initialDocument.contact);
     }
     if (initialParty && initialDocument?.contact_name) {
@@ -116,6 +101,12 @@ export default function QuotationForm({
   const [inquiryDate, setInquiryDate] = useState(
     initialDocument?.inquiry_date ?? ""
   );
+  const [customerPoNumber, setCustomerPoNumber] = useState(
+    initialDocument?.customer_po_number ?? ""
+  );
+  const [customerPoDate, setCustomerPoDate] = useState(
+    initialDocument?.customer_po_date ?? ""
+  );
   const [projectId, setProjectId] = useState(
     initialDocument?.project ? String(initialDocument.project) : ""
   );
@@ -133,7 +124,10 @@ export default function QuotationForm({
         id: line.id,
         description: line.description,
         quantity: line.quantity,
-        unit: line.unit !== null && line.unit !== undefined ? String(line.unit) : "",
+        unit:
+          line.unit !== null && line.unit !== undefined
+            ? String(line.unit)
+            : "",
         rate: line.rate ?? "",
       }));
     }
@@ -169,45 +163,12 @@ export default function QuotationForm({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
 
-  useEffect(() => {
-    if (mode === "edit" || !partyDropdownOpen) {
-      return;
-    }
-    const trimmed = partyQuery.trim();
-    const timer = setTimeout(() => {
-      let cancelled = false;
-      setPartySearching(true);
-      const qs = new URLSearchParams({ is_customer: "true" });
-      if (trimmed) {
-        qs.set("search", trimmed);
-      }
-      apiFetch<PaginatedResponse<Party>>(`/api/parties?${qs.toString()}`)
-        .then((res) => {
-          if (cancelled) return;
-          setPartyResults(res.results);
-          setPartySearching(false);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setPartyResults([]);
-          setPartySearching(false);
-        });
-      return () => {
-        cancelled = true;
-      };
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [partyQuery, partyDropdownOpen, mode]);
-
   function markDirty() {
     if (!isDirty) setIsDirty(true);
   }
 
   function handleSelectParty(party: Party) {
     setSelectedParty(party);
-    setPartyQuery(party.name);
-    setPartyDropdownOpen(false);
     setContactId("");
     setFieldErrors((prev) => {
       const next = { ...prev };
@@ -217,13 +178,9 @@ export default function QuotationForm({
     markDirty();
   }
 
-  function handlePartyInputChange(value: string) {
-    setPartyQuery(value);
-    if (selectedParty && value !== selectedParty.name) {
-      setSelectedParty(null);
-      setContactId("");
-    }
-    setPartyDropdownOpen(true);
+  function handleClearParty() {
+    setSelectedParty(null);
+    setContactId("");
     markDirty();
   }
 
@@ -346,15 +303,21 @@ export default function QuotationForm({
       contact: contactId ? Number(contactId) : null,
       date,
       project: projectId ? Number(projectId) : null,
-      inquiry_reference: inquiryReference.trim(),
-      inquiry_date: inquiryDate || null,
       discount: discount.trim() || "0.00",
       notes,
       lines: payloadLines,
     };
 
+    if (documentType === "quotation") {
+      body.inquiry_reference = inquiryReference.trim();
+      body.inquiry_date = inquiryDate || null;
+    } else {
+      body.customer_po_number = customerPoNumber.trim();
+      body.customer_po_date = customerPoDate || null;
+    }
+
     if (mode === "create") {
-      body.document_type = "quotation";
+      body.document_type = documentType;
       body.party = selectedParty!.id;
     }
 
@@ -386,7 +349,7 @@ export default function QuotationForm({
           setLineErrors(err.lineErrors);
         }
       } else {
-        setFormError("Unable to save quotation. Please try again.");
+        setFormError("Unable to save document. Please try again.");
       }
       setSaving(false);
     }
@@ -398,6 +361,8 @@ export default function QuotationForm({
   const contactError = firstErrorText(fieldErrors.contact);
   const inquiryRefError = firstErrorText(fieldErrors.inquiry_reference);
   const inquiryDateError = firstErrorText(fieldErrors.inquiry_date);
+  const customerPoNumError = firstErrorText(fieldErrors.customer_po_number);
+  const customerPoDateError = firstErrorText(fieldErrors.customer_po_date);
   const projectError = firstErrorText(fieldErrors.project);
   const discountError = firstErrorText(fieldErrors.discount);
   const notesError = firstErrorText(fieldErrors.notes);
@@ -418,76 +383,15 @@ export default function QuotationForm({
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="relative">
-            <label
-              htmlFor={`${formId}-party`}
-              className="block text-sm font-medium text-navy"
-            >
-              Customer *
-            </label>
-            {mode === "edit" ? (
-              <input
-                id={`${formId}-party`}
-                type="text"
-                readOnly
-                value={partyQuery}
-                className="mt-1.5 w-full rounded border border-gray-300 bg-mist px-3 py-2 text-sm text-navy"
-              />
-            ) : (
-              <>
-                <input
-                  id={`${formId}-party`}
-                  type="text"
-                  role="combobox"
-                  aria-expanded={partyDropdownOpen}
-                  aria-controls={`${formId}-party-list`}
-                  aria-invalid={Boolean(partyError)}
-                  aria-describedby={partyError ? `${formId}-party-err` : undefined}
-                  autoComplete="off"
-                  placeholder="Search customers..."
-                  value={partyQuery}
-                  onFocus={() => setPartyDropdownOpen(true)}
-                  onChange={(e) => handlePartyInputChange(e.target.value)}
-                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
-                />
-                {partyDropdownOpen && (
-                  <div
-                    id={`${formId}-party-list`}
-                    role="listbox"
-                    className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded border border-gray-200 bg-white shadow-lg"
-                  >
-                    {partySearching ? (
-                      <div className="px-3 py-2 text-sm text-steel">
-                        Searching...
-                      </div>
-                    ) : partyResults.length === 0 ? (
-                      <div className="px-3 py-2 text-sm text-steel">
-                        No customers found
-                      </div>
-                    ) : (
-                      partyResults.map((party) => (
-                        <button
-                          key={party.id}
-                          type="button"
-                          role="option"
-                          aria-selected={selectedParty?.id === party.id}
-                          onClick={() => handleSelectParty(party)}
-                          className="w-full text-left px-3 py-2 text-sm text-navy hover:bg-mist"
-                        >
-                          {party.name}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-            {partyError && (
-              <p id={`${formId}-party-err`} className="mt-1 text-xs text-red-700">
-                {partyError}
-              </p>
-            )}
-          </div>
+          <PartyPicker
+            inputId={`${formId}-party`}
+            selectedParty={selectedParty}
+            onSelectParty={handleSelectParty}
+            onClearParty={handleClearParty}
+            initialQuery={initialDocument?.party_name ?? ""}
+            readOnly={mode === "edit"}
+            error={partyError}
+          />
 
           <div>
             <label
@@ -576,51 +480,109 @@ export default function QuotationForm({
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor={`${formId}-inquiry-ref`}
-              className="block text-sm font-medium text-navy"
-            >
-              Inquiry Reference
-            </label>
-            <input
-              id={`${formId}-inquiry-ref`}
-              type="text"
-              value={inquiryReference}
-              aria-invalid={Boolean(inquiryRefError)}
-              onChange={(e) => {
-                setInquiryReference(e.target.value);
-                markDirty();
-              }}
-              className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
-            />
-            {inquiryRefError && (
-              <p className="mt-1 text-xs text-red-700">{inquiryRefError}</p>
-            )}
-          </div>
+          {documentType === "quotation" ? (
+            <>
+              <div>
+                <label
+                  htmlFor={`${formId}-inquiry-ref`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Inquiry Reference
+                </label>
+                <input
+                  id={`${formId}-inquiry-ref`}
+                  type="text"
+                  value={inquiryReference}
+                  aria-invalid={Boolean(inquiryRefError)}
+                  onChange={(e) => {
+                    setInquiryReference(e.target.value);
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                {inquiryRefError && (
+                  <p className="mt-1 text-xs text-red-700">{inquiryRefError}</p>
+                )}
+              </div>
 
-          <div>
-            <label
-              htmlFor={`${formId}-inquiry-date`}
-              className="block text-sm font-medium text-navy"
-            >
-              Inquiry Date
-            </label>
-            <input
-              id={`${formId}-inquiry-date`}
-              type="date"
-              value={inquiryDate}
-              aria-invalid={Boolean(inquiryDateError)}
-              onChange={(e) => {
-                setInquiryDate(e.target.value);
-                markDirty();
-              }}
-              className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
-            />
-            {inquiryDateError && (
-              <p className="mt-1 text-xs text-red-700">{inquiryDateError}</p>
-            )}
-          </div>
+              <div>
+                <label
+                  htmlFor={`${formId}-inquiry-date`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Inquiry Date
+                </label>
+                <input
+                  id={`${formId}-inquiry-date`}
+                  type="date"
+                  value={inquiryDate}
+                  aria-invalid={Boolean(inquiryDateError)}
+                  onChange={(e) => {
+                    setInquiryDate(e.target.value);
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                {inquiryDateError && (
+                  <p className="mt-1 text-xs text-red-700">
+                    {inquiryDateError}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label
+                  htmlFor={`${formId}-customer-po-num`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Customer PO Number
+                </label>
+                <input
+                  id={`${formId}-customer-po-num`}
+                  type="text"
+                  value={customerPoNumber}
+                  aria-invalid={Boolean(customerPoNumError)}
+                  onChange={(e) => {
+                    setCustomerPoNumber(e.target.value);
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                {customerPoNumError && (
+                  <p className="mt-1 text-xs text-red-700">
+                    {customerPoNumError}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${formId}-customer-po-date`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Customer PO Date
+                </label>
+                <input
+                  id={`${formId}-customer-po-date`}
+                  type="date"
+                  value={customerPoDate}
+                  aria-invalid={Boolean(customerPoDateError)}
+                  onChange={(e) => {
+                    setCustomerPoDate(e.target.value);
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                {customerPoDateError && (
+                  <p className="mt-1 text-xs text-red-700">
+                    {customerPoDateError}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
 
           <div>
             <label

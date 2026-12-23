@@ -24,6 +24,7 @@ export interface DocumentListItem {
   gst_amount?: string | null;
   freight?: string | null;
   total: string | null;
+  total_quantity?: string | null;
 }
 
 export interface PaginatedResponse<T> {
@@ -104,6 +105,8 @@ export interface DocumentDetail {
   gst_invoice_date?: string | null;
   finalized_at?: string | null;
   posted_at?: string | null;
+  posted_by?: string | number | null;
+  posted_by_username?: string | null;
   subtotal?: string | null;
   discount?: string | null;
   gst_rate?: string | null;
@@ -150,4 +153,14 @@ export interface Project {
   id: number;
   name: string;
   is_active: boolean;
+}
+
+export interface DeliverableLine {
+  po_line_id: number;
+  line_no: number;
+  description: string;
+  unit: string | null;
+  ordered_quantity: string;
+  delivered_quantity: string;
+  remaining_quantity: string;
 }
