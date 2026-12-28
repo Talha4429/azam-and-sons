@@ -87,17 +87,6 @@ export default function DocumentActions({
     isAdmin;
   const showDefinalize = status === "finalized" && !isPosted && isAdmin;
 
-  const hasAnyAction =
-    showEdit ||
-    showVoid ||
-    showFinalize ||
-    showCreatePo ||
-    showCreateDc ||
-    showCreateBill ||
-    showRevise ||
-    showPost ||
-    showDefinalize;
-
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -279,17 +268,21 @@ export default function DocumentActions({
     },
   };
 
-  if (!hasAnyAction && !successMessage) {
-    return null;
-  }
-
   const currentMeta = activeAction ? dialogMeta[activeAction] : null;
 
   return (
     <div className="space-y-3">
-      {hasAnyAction && (
-        <div className="flex flex-wrap items-center gap-2">
-          {showEdit && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={`/manager/print/${documentId}`}
+          target="_blank"
+          rel="noopener"
+          className="rounded border border-gray-300 bg-white px-3.5 py-1.5 text-sm font-medium text-navy hover:bg-mist transition-colors"
+        >
+          Print / PDF
+        </Link>
+
+        {showEdit && (
             <Link
               href={`/manager/documents/${documentId}/edit`}
               className="rounded border border-gray-300 bg-white px-3.5 py-1.5 text-sm font-medium text-navy hover:bg-mist transition-colors"
@@ -375,8 +368,7 @@ export default function DocumentActions({
               Void
             </button>
           )}
-        </div>
-      )}
+      </div>
 
       <div aria-live="polite">
         {successMessage && (

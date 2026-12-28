@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/server-api";
+import { checkManagerSession } from "@/lib/manager/session";
 import { formatRole } from "@/lib/manager/format";
+import ServerUnreachable from "@/components/manager/ServerUnreachable";
 import LogoutButton from "./LogoutButton";
 
 const documentLinks = [
@@ -17,28 +17,13 @@ export default async function ManagerAppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const me = await getCurrentUser();
+  const session = await checkManagerSession();
 
-  if (!me.ok) {
-    if (me.status === 401 || me.status === 403) {
-      redirect("/manager/login");
-    }
-
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-mist px-4 py-12">
-        <div className="w-full max-w-md rounded-lg border border-red-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="font-heading text-xl font-bold text-navy">
-            Cannot reach the server
-          </h1>
-          <p className="mt-2 text-sm text-steel">
-            {me.detail || "The backend service is currently unavailable. Please try again shortly."}
-          </p>
-        </div>
-      </div>
-    );
+  if (!session.ok) {
+    return <ServerUnreachable detail={session.detail} />;
   }
 
-  const user = me.data;
+  const user = session.user;
   const displayName = user.full_name || user.username;
 
   return (

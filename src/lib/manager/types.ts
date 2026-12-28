@@ -73,6 +73,38 @@ export interface DocumentRef {
   date?: string;
 }
 
+export interface DocumentReferenceItem {
+  id: number;
+  number: string;
+  revision: number;
+  date: string;
+  status: DocumentStatus;
+  customer_po_number: string | null;
+  customer_po_date: string | null;
+}
+
+export interface DocumentReferences {
+  quotations: DocumentReferenceItem[];
+  pos: DocumentReferenceItem[];
+  dcs: DocumentReferenceItem[];
+}
+
+export interface CompanyProfile {
+  id: number;
+  name: string;
+  tagline: string;
+  subtitle: string;
+  speciality_text: string;
+  deals_in_text: string;
+  gst_number: string;
+  ntn_number: string;
+  address: string;
+  phones: string;
+  fax: string;
+  emails: string;
+  logo: string | null;
+}
+
 export interface DocumentDetail {
   id: number;
   number: string;
@@ -117,6 +149,7 @@ export interface DocumentDetail {
   events: DocumentEvent[];
   parent?: DocumentRef | null;
   children?: DocumentRef[];
+  references: DocumentReferences;
 }
 
 export interface PartyContact {

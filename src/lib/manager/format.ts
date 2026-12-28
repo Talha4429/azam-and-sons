@@ -38,6 +38,62 @@ export function formatDocNumber(number: string, revision: number): string {
   return revision > 0 ? `${number} (Rev ${revision})` : number;
 }
 
+const PRINT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatPrintDate(value: string | null | undefined): string {
+  if (!value) {
+    return "";
+  }
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (isoMatch) {
+    const monthIndex = Number(isoMatch[2]) - 1;
+    const monthName = PRINT_MONTHS[monthIndex] ?? isoMatch[2];
+    return `${isoMatch[3]}-${monthName}-${isoMatch[1]}`;
+  }
+  return value;
+}
+
+export function formatPrintQuantity(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+  const trimmed = value.trim();
+  const dotIndex = trimmed.indexOf(".");
+  if (dotIndex === -1) {
+    return `${trimmed}.00`;
+  }
+  const intPart = trimmed.slice(0, dotIndex) || "0";
+  const decPart = trimmed.slice(dotIndex + 1);
+  if (decPart.length >= 3 && decPart[2] !== "0") {
+    return `${intPart}.${decPart.slice(0, 3)}`;
+  }
+  return `${intPart}.${decPart.padEnd(2, "0").slice(0, 2)}`;
+}
+
+export function formatGstRate(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+  const trimmed = value.trim();
+  if (!trimmed.includes(".")) {
+    return trimmed;
+  }
+  return trimmed.replace(/\.?0+$/, "");
+}
+
 const TYPE_LABELS: Record<DocumentType, string> = {
   quotation: "Quotation",
   po: "PO",
