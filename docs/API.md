@@ -180,8 +180,9 @@ Creates a draft document, assigns a sequence number, copies party snapshot and d
 - **Response (`201`)**: Full document detail object.
 
 ### `GET /api/documents/{id}/`
-Returns full document detail including `lines`, `events`, `parent`, `children`, and `progress` on PO lines.
+Returns full document detail including `lines`, `events`, `parent`, `children`, `references`, and `progress` on PO lines.
 - **Roles**: Any authenticated user.
+- **`references` block**: Contains `quotations`, `pos`, and `dcs` arrays (ordered by `date`, then `number`; not included in list items). Each item has `id`, `number`, `revision`, `date`, `status`, `customer_po_number`, `customer_po_date` (`customer_po_*` are `null` except for POs). Ancestors are included regardless of status (e.g. `superseded` or `void`). For a `quotation`, all three arrays are empty; for a `po`, `quotations` is populated; for a `dc`, `quotations` and `pos` are populated; for a `bill`, all three are populated.
 
 ### `PUT /api/documents/{id}/`, `PATCH /api/documents/{id}/`
 Updates a draft document.
@@ -401,6 +402,11 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
       "date": "2026-11-19"
     }
   ],
+  "references": {
+    "quotations": [],
+    "pos": [],
+    "dcs": []
+  },
   "lines": [
     {
       "id": 1,
@@ -445,6 +451,45 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
       "username": "admin",
       "note": "",
       "created_at": "2026-11-03T10:00:00+05:00"
+    }
+  ]
+}
+```
+
+Example `references` block on the Sitara bill (`396-26`):
+```json
+{
+  "quotations": [
+    {
+      "id": 1,
+      "number": "1718-26",
+      "revision": 0,
+      "date": "2026-11-03",
+      "status": "finalized",
+      "customer_po_number": null,
+      "customer_po_date": null
+    }
+  ],
+  "pos": [
+    {
+      "id": 2,
+      "number": "409-26",
+      "revision": 0,
+      "date": "2026-11-19",
+      "status": "finalized",
+      "customer_po_number": "4400118815",
+      "customer_po_date": "2026-11-19"
+    }
+  ],
+  "dcs": [
+    {
+      "id": 3,
+      "number": "499-26",
+      "revision": 0,
+      "date": "2026-11-20",
+      "status": "finalized",
+      "customer_po_number": null,
+      "customer_po_date": null
     }
   ]
 }
