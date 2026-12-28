@@ -54,7 +54,8 @@ List endpoints (`/api/parties/`, `/api/items/`, `/api/units/`, `/api/projects/`,
 | Action / Endpoint | Allowed Roles | Required Document Status |
 |---|---|---|
 | Read masters & documents | `admin`, `manager`, `accountant`, `data_entry` | Any |
-| Create / update masters (`parties`, `items`) | `admin`, `manager` | — |
+| Create / update masters (`parties`, `party-categories`, `items`, `item-categories`, `units`, `projects`) | `admin`, `manager` | — |
+| Update company profile & create/update `terms-templates` | `admin` | — |
 | Create draft document | `admin`, `manager`, `accountant`, `data_entry` | — |
 | Update draft document (`PUT` / `PATCH`) | `admin`, `manager`, `accountant`, `data_entry` | `draft` |
 | `finalize` | `admin` | `draft` |
@@ -110,36 +111,72 @@ Returns the currently authenticated user.
 
 ## 2. Master Data (`/api/`)
 
-### `GET /api/company/`
-Returns the single `CompanyProfile` object.
-- **Roles**: Any authenticated user.
-- **Response (`200`)**: `id`, `name`, `tagline`, `subtitle`, `speciality_text`, `deals_in_text`, `gst_number`, `ntn_number`, `address`, `phones`, `fax`, `emails`, `logo`.
-- **Errors**: `404` if no `CompanyProfile` exists.
+All master endpoints disallow `DELETE`; records are deactivated with `is_active: false` (except `units`, which only support create and rename). Names on `parties`, `party-categories`, `item-categories`, `units`, `projects`, and `items` are trimmed and must be unique case-insensitively.
+
+### `GET /api/company/`, `PUT /api/company/`, `PATCH /api/company/`
+Reads or updates the single `CompanyProfile` object (`logo` is read-only).
+- **Roles**: `GET` any authenticated user; `PUT`/`PATCH` `admin` only.
+- **Fields**: `id` (read-only), `name`, `tagline`, `subtitle`, `speciality_text`, `deals_in_text`, `gst_number`, `ntn_number`, `address`, `phones`, `fax`, `emails`, `logo` (read-only).
+- **Example (`PATCH /api/company/`)**:
+  ```json
+  {"tagline": "(YOUR INDUSTRIAL PARTNER)"}
+  ```
+- **Errors**: `404` if no `CompanyProfile` exists; `403` for non-admin writes.
+
+### `GET /api/party-categories/`, `POST /api/party-categories/`, `GET /api/party-categories/{id}/`, `PUT /api/party-categories/{id}/`, `PATCH /api/party-categories/{id}/`
+- **Roles**: `GET` any authenticated user; writes `admin` or `manager`.
+- **Fields**: `id` (read-only), `name` (`string`, required, trimmed, CI-unique).
+- **Example (`POST /api/party-categories/`)**:
+  Request: `{"name": "Chemicals"}` -> Response (`201`): `{"id": 1, "name": "Chemicals"}`
 
 ### `GET /api/parties/`, `POST /api/parties/`, `GET /api/parties/{id}/`, `PUT /api/parties/{id}/`, `PATCH /api/parties/{id}/`
+Ordered by `name`.
 - **Roles**: `GET` any authenticated user; `POST`/`PUT`/`PATCH` `admin` or `manager`.
 - **Query Params (`GET` list)**:
   - `search`: case-insensitive substring match on `name`
   - `is_customer`: `"true"`, `"1"`, `"yes"` or `"false"`, `"0"`, `"no"` (case-insensitive; any other value returns `400`)
   - `is_supplier`: `"true"`, `"1"`, `"yes"` or `"false"`, `"0"`, `"no"` (case-insensitive; any other value returns `400`)
+  - `is_active`: `"true"`, `"1"`, `"yes"` or `"false"`, `"0"`, `"no"` (case-insensitive; any other value returns `400`)
+  - `category`: party category ID (`int`)
   - `page`: page number
-- **Fields**: `id` (read-only), `name` (`string`, required), `category` (`int|null`), `is_customer` (`bool`), `is_supplier` (`bool`), `address` (`string`), `phone` (`string`), `fax` (`string`), `email` (`string`), `ntn_number` (`string`), `gst_number` (`string`), `is_active` (`bool`), `contacts` (`array` of `{id, name, designation, email, phone}`). Updating `contacts` replaces all contacts for that party.
+- **Fields**: `id` (read-only), `name` (`string`, required, trimmed, CI-unique across all parties), `category` (`int|null`), `is_customer` (`bool`), `is_supplier` (`bool`), `address` (`string`), `phone` (`string`), `fax` (`string`), `email` (`string`), `ntn_number` (`string`), `gst_number` (`string`), `is_active` (`bool`), `contacts` (`array` of `{id, name, designation, email, phone}`).
+- **Nested `contacts` `id` semantics on update**: contacts with an `id` belonging to this party are updated in place; contacts without an `id` are created; omitted contacts are deleted; foreign contact `id`s are refused with `400`.
+- **Deactivation**: setting `is_active: false` returns `400` if the party has any `draft` documents. Inactive parties cannot be used for new documents, though existing finalized chains (`create-po`, `create-dc`, `create-bill`, `revise`) continue to work.
+
+### `GET /api/item-categories/`, `POST /api/item-categories/`, `GET /api/item-categories/{id}/`, `PUT /api/item-categories/{id}/`, `PATCH /api/item-categories/{id}/`
+- **Roles**: `GET` any authenticated user; writes `admin` or `manager`.
+- **Fields**: `id` (read-only), `name` (`string`, required, trimmed, CI-unique).
+- **Example (`POST /api/item-categories/`)**:
+  Request: `{"name": "Valves"}` -> Response (`201`): `{"id": 1, "name": "Valves"}`
 
 ### `GET /api/items/`, `POST /api/items/`, `GET /api/items/{id}/`, `PUT /api/items/{id}/`, `PATCH /api/items/{id}/`
+Ordered by `name`. Note: item names are currently globally unique (case-insensitive) across all categories.
 - **Roles**: `GET` any authenticated user; `POST`/`PUT`/`PATCH` `admin` or `manager`.
-- **Fields**: `id`, `name` (`string`, required), `category` (`int|null`), `default_unit` (`int|null`), `is_active` (`bool`).
+- **Query Params (`GET` list)**: `search` (substring on `name`), `category` (`int`), `is_active` (`true`/`1`/`yes` or `false`/`0`/`no`), `page`.
+- **Fields**: `id`, `name` (`string`, required, trimmed, CI-unique), `category` (`int|null`), `default_unit` (`int|null`), `is_active` (`bool`).
+- **Example (`POST /api/items/`)**:
+  Request: `{"name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true}` -> Response (`201`): `{"id": 1, "name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true}`
 
-### `GET /api/units/`, `GET /api/units/{id}/`
-- **Roles**: Any authenticated user (read-only).
-- **Fields**: `id`, `name`, `short_name`.
+### `GET /api/units/`, `POST /api/units/`, `GET /api/units/{id}/`, `PUT /api/units/{id}/`, `PATCH /api/units/{id}/`
+Ordered by `name`. Units have no `is_active` field (create and rename only).
+- **Roles**: `GET` any authenticated user; writes `admin` or `manager`.
+- **Fields**: `id`, `name` (`string`, required, trimmed, CI-unique), `short_name` (`string`).
+- **Example (`POST /api/units/`)**:
+  Request: `{"name": "Kilogram", "short_name": "Kg"}` -> Response (`201`): `{"id": 2, "name": "Kilogram", "short_name": "Kg"}`
 
-### `GET /api/projects/`, `GET /api/projects/{id}/`
-- **Roles**: Any authenticated user (read-only).
-- **Fields**: `id`, `name`, `is_active`.
+### `GET /api/projects/`, `POST /api/projects/`, `GET /api/projects/{id}/`, `PUT /api/projects/{id}/`, `PATCH /api/projects/{id}/`
+Ordered by `name`.
+- **Roles**: `GET` any authenticated user; writes `admin` or `manager`.
+- **Fields**: `id`, `name` (`string`, required, trimmed, CI-unique), `is_active` (`bool`).
+- **Example (`POST /api/projects/`)**:
+  Request: `{"name": "Boiler Expansion", "is_active": true}` -> Response (`201`): `{"id": 1, "name": "Boiler Expansion", "is_active": true}`
 
-### `GET /api/terms-templates/`, `GET /api/terms-templates/{id}/`
-- **Roles**: Any authenticated user (read-only).
-- **Fields**: `id`, `document_type`, `title`, `body`, `is_active`.
+### `GET /api/terms-templates/`, `POST /api/terms-templates/`, `GET /api/terms-templates/{id}/`, `PUT /api/terms-templates/{id}/`, `PATCH /api/terms-templates/{id}/`
+Ordered by `document_type`, `title`. At most one template per `document_type` may have `is_active: true`: creating or updating an active template automatically deactivates any other active template of that `document_type` in the same transaction. Editing a template only affects documents created afterwards.
+- **Roles**: `GET` any authenticated user; writes `admin` only.
+- **Fields**: `id`, `document_type` (`quotation`, `po`, `dc`, `bill`), `title` (`string`, required), `body` (`string`), `is_active` (`bool`).
+- **Example (`POST /api/terms-templates/`)**:
+  Request: `{"document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for 15 days.", "is_active": true}` -> Response (`201`): `{"id": 5, "document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for 15 days.", "is_active": true}`
 
 ---
 
