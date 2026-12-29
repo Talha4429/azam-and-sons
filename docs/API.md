@@ -56,6 +56,8 @@ List endpoints (`/api/parties/`, `/api/items/`, `/api/units/`, `/api/projects/`,
 | Read masters & documents | `admin`, `manager`, `accountant`, `data_entry` | Any |
 | Create / update masters (`parties`, `party-categories`, `items`, `item-categories`, `units`, `projects`) | `admin`, `manager` | — |
 | Update company profile & create/update `terms-templates` | `admin` | — |
+| Manage staff accounts (`/api/users/*`) | `admin` | — |
+| Change own password (`/api/auth/change-password/`) | `admin`, `manager`, `accountant`, `data_entry` | — |
 | Create draft document | `admin`, `manager`, `accountant`, `data_entry` | — |
 | Update draft document (`PUT` / `PATCH`) | `admin`, `manager`, `accountant`, `data_entry` | `draft` |
 | `finalize` | `admin` | `draft` |
@@ -88,7 +90,8 @@ Starts a session and rotates the session key. Throttled at `5/min` per client IP
     "id": 1,
     "username": "ali",
     "full_name": "Ali Raza",
-    "role": "manager"
+    "role": "manager",
+    "must_change_password": false
   }
   ```
 - **Errors**:
@@ -105,7 +108,53 @@ Ends the current session.
 ### `GET /api/auth/me/`
 Returns the currently authenticated user.
 - **Roles**: Any authenticated user.
-- **Response (`200`)**: `id`, `username`, `full_name`, `role`.
+- **Response (`200`)**: `id`, `username`, `full_name`, `role`, `must_change_password`.
+
+### `POST /api/auth/change-password/`
+Changes the authenticated user's password, clears `must_change_password`, keeps the session signed in, rotates the session key, and records a `change_password` event. Throttled at `5/min` per user.
+- **Roles**: Any authenticated user.
+- **Request Body**:
+  - `current_password` (`string`, required)
+  - `new_password` (`string`, required; must differ from `current_password` and pass Django's password validators including minimum length 10)
+- **Response (`200`)**: `{"detail": "Password changed."}`
+- **Errors**: `400` if `current_password` is wrong or `new_password` fails validation; `429` if throttled.
+
+### Forced Password Change (`password_change_required`)
+While `must_change_password` is `true` for the signed-in user, every API endpoint except `/api/auth/csrf/`, `/api/auth/login/`, `/api/auth/logout/`, `/api/auth/me/`, and `/api/auth/change-password/` returns `403`:
+```json
+{
+  "detail": "You must change your temporary password first.",
+  "code": "password_change_required"
+}
+```
+
+---
+
+## 1b. Staff Accounts (`/api/users/`)
+
+All `/api/users/` endpoints require `admin` (or superuser). `DELETE` is not supported; use `is_active: false` instead.
+
+### `GET /api/users/`
+Paginated list ordered by `username`. Never returns password data.
+- **Query Params**: `search` (matches `username`, `first_name`, `last_name`), `role`, `is_active` (`true`/`1`/`yes` or `false`/`0`/`no`), `page`.
+- **Fields**: `id`, `username`, `first_name`, `last_name`, `full_name`, `email`, `role`, `is_active`, `must_change_password`, `last_login`, `date_joined`.
+
+### `POST /api/users/`
+Creates a staff user (`is_staff=false`, `is_superuser=false`, `must_change_password=true`) with a server-generated 14-character temporary password returned once.
+- **Request Body**: `username` (`string`, required, trimmed, CI-unique), `first_name` (`string`, optional), `last_name` (`string`, optional), `email` (`string`, optional), `role` (`admin`, `manager`, `accountant`, `data_entry`, required).
+- **Response (`201`)**: User fields plus `temporary_password` (returned once, never stored in clear text or `UserEvent`).
+
+### `GET /api/users/{id}/`, `PATCH /api/users/{id}/`
+Reads or updates `first_name`, `last_name`, `email`, `role`, `is_active` (`username` cannot be changed).
+- **Safety rules (`400`)**: An admin cannot deactivate themselves; at least one active admin must remain; only a superuser may edit or deactivate a superuser account. Deactivating a user ends all of their active sessions.
+
+### `POST /api/users/{id}/reset-password/`
+Generates a new 14-character temporary password, sets `must_change_password=true`, ends all of that user's sessions, and returns the password once.
+- **Safety rules (`400`)**: Cannot reset your own password (use `/api/auth/change-password/`); only a superuser may reset a superuser's password.
+- **Response (`200`)**: `{"id": 2, "username": "ali", "temporary_password": "..."}`.
+
+### `GET /api/users/{id}/events/`
+Paginated list of `UserEvent` audit records for the user, newest first (`id`, `action`, `actor`, `actor_username`, `note`, `created_at`).
 
 ---
 
