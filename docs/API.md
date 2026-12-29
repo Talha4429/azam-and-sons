@@ -42,6 +42,7 @@ List endpoints (`/api/parties/`, `/api/items/`, `/api/units/`, `/api/projects/`,
     }
   }
   ```
+- **Field-keyed service `ValidationError` (HTTP `400`)**: `errors` maps each field to a list of messages, and `detail` joins them as `field: message, message`. See `POST /api/auth/change-password/` for an example.
 - **DRF Serializer Validation Error (HTTP `400`)**: Field-keyed object, e.g. `{"username": ["This field is required."]}`.
 - **Authentication / CSRF Failure (HTTP `403`)**: `{"detail": "Authentication credentials were not provided."}` or `{"detail": "CSRF Failed: ..."}`.
 - **Permission Denied (HTTP `403`)**: `{"detail": "Only an admin user can perform this action."}` (or role-specific message).
@@ -117,7 +118,25 @@ Changes the authenticated user's password, clears `must_change_password`, keeps 
   - `current_password` (`string`, required)
   - `new_password` (`string`, required; must differ from `current_password` and pass Django's password validators including minimum length 10)
 - **Response (`200`)**: `{"detail": "Password changed."}`
-- **Errors**: `400` if `current_password` is wrong or `new_password` fails validation; `429` if throttled.
+- **Errors**:
+  - `400` wrong `current_password`:
+    ```json
+    {
+      "detail": "current_password: Current password is incorrect.",
+      "errors": {"current_password": ["Current password is incorrect."]}
+    }
+    ```
+  - `400` `new_password` fails a password validator or equals `current_password`. Every message is listed under `errors.new_password`, e.g. for `1234567890`:
+    ```json
+    {
+      "detail": "new_password: This password is too common., This password is entirely numeric.",
+      "errors": {
+        "new_password": ["This password is too common.", "This password is entirely numeric."]
+      }
+    }
+    ```
+  - `400` missing field: DRF serializer shape, e.g. `{"new_password": ["This field is required."]}`.
+  - `429` if throttled.
 
 ### Forced Password Change (`password_change_required`)
 While `must_change_password` is `true` for the signed-in user, every API endpoint except `/api/auth/csrf/`, `/api/auth/login/`, `/api/auth/logout/`, `/api/auth/me/`, and `/api/auth/change-password/` returns `403`:
