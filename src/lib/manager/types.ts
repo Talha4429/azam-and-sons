@@ -176,6 +176,24 @@ export interface Party {
   contacts: PartyContact[];
 }
 
+export interface PartyCategory {
+  id: number;
+  name: string;
+}
+
+export interface ItemCategory {
+  id: number;
+  name: string;
+}
+
+export interface Item {
+  id: number;
+  name: string;
+  category: number | null;
+  default_unit: number | null;
+  is_active: boolean;
+}
+
 export interface Unit {
   id: number;
   name: string;
@@ -185,6 +203,14 @@ export interface Unit {
 export interface Project {
   id: number;
   name: string;
+  is_active: boolean;
+}
+
+export interface TermsTemplate {
+  id: number;
+  document_type: DocumentType;
+  title: string;
+  body: string;
   is_active: boolean;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   type LineErrorMap,
 } from "@/lib/api";
 import { firstErrorText, sanitizeDecimal } from "@/lib/manager/format";
+import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type { DocumentDetail } from "@/lib/manager/types";
 
 interface BillLineDraft {
@@ -61,15 +62,7 @@ export default function BillEditForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [lineErrors, setLineErrors] = useState<LineErrorMap[]>([]);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  useUnsavedChanges(isDirty);
 
   function markDirty() {
     if (!isDirty) setIsDirty(true);

@@ -12,6 +12,16 @@ const documentLinks = [
   { label: "Bills", href: "/manager/documents?type=bill" },
 ];
 
+const masterLinks = [
+  { label: "Parties", href: "/manager/masters/parties" },
+  { label: "Items", href: "/manager/masters/items" },
+  { label: "Categories", href: "/manager/masters/categories" },
+  { label: "Units", href: "/manager/masters/units" },
+  { label: "Projects", href: "/manager/masters/projects" },
+  { label: "Terms templates", href: "/manager/masters/terms" },
+  { label: "Company", href: "/manager/masters/company" },
+];
+
 export default async function ManagerAppLayout({
   children,
 }: {
@@ -80,6 +90,24 @@ export default async function ManagerAppLayout({
               </Link>
               <ul className="mt-1 space-y-0.5 pl-3 border-l border-gray-200 ml-3">
                 {documentLinks.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className="block rounded px-3 py-1.5 text-sm text-steel hover:bg-mist hover:text-brand transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <span className="block px-3 py-2 text-sm font-semibold text-navy">
+                Masters
+              </span>
+              <ul className="mt-1 space-y-0.5 pl-3 border-l border-gray-200 ml-3">
+                {masterLinks.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}

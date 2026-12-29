@@ -9,6 +9,7 @@ import {
   getLocalTodayIso,
   sanitizeDecimal,
 } from "@/lib/manager/format";
+import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type {
   DocumentDetail,
   Party,
@@ -153,15 +154,7 @@ export default function DocumentForm({
     }
   }, [lines.length]);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  useUnsavedChanges(isDirty);
 
   function markDirty() {
     if (!isDirty) setIsDirty(true);

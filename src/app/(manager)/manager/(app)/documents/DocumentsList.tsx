@@ -17,6 +17,7 @@ import type {
   DocumentType,
   PaginatedResponse,
 } from "@/lib/manager/types";
+import PaginationControls from "@/components/manager/PaginationControls";
 
 const TYPE_OPTIONS: Array<{ value: "" | DocumentType; label: string }> = [
   { value: "", label: "All" },
@@ -345,37 +346,23 @@ export default function DocumentsList({ userRole }: { userRole: string }) {
             </table>
           </div>
 
-          <div className="border-t border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-steel">
-            <span>
-              Page {currentPage} of {totalPages} ({data.count} total)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={!data.previous || currentPage <= 1}
-                onClick={() =>
-                  updateQuery({
-                    page: currentPage > 2 ? String(currentPage - 1) : null,
-                  })
-                }
-                className="rounded border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-navy hover:bg-mist disabled:opacity-50 disabled:pointer-events-none"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={!data.next}
-                onClick={() =>
-                  updateQuery({
-                    page: String(currentPage + 1),
-                  })
-                }
-                className="rounded border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-navy hover:bg-mist disabled:opacity-50 disabled:pointer-events-none"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            count={data.count}
+            hasPrevious={Boolean(data.previous)}
+            hasNext={Boolean(data.next)}
+            onPrevious={() =>
+              updateQuery({
+                page: currentPage > 2 ? String(currentPage - 1) : null,
+              })
+            }
+            onNext={() =>
+              updateQuery({
+                page: String(currentPage + 1),
+              })
+            }
+          />
         </div>
       )}
     </div>
