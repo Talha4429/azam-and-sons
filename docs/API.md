@@ -308,15 +308,16 @@ Updates a draft document.
   - Existing lines whose `id` is omitted from the request are deleted.
   - An `id` belonging to another document is refused with `400`.
   - On `dc` drafts only `description`, `quantity`, and `packing` may change; on `bill` drafts only `description`, `quantity`, and `rate` may change.
+  - On `dc` and `bill` drafts, a line linked to a source line needs a quantity above zero. To drop an item, leave its line out instead of sending `0`.
   - Remaining lines are renumbered `line_no` `1..n` in the submitted order.
 - **Response (`200`)**: Full document detail object.
-- **Errors**: `400` if document is not in `draft` status, `contact` does not belong to the document's `party`, or line rules are violated.
+- **Errors**: `400` if document is not in `draft` status, `contact` does not belong to the document's `party`, or line rules are violated. A linked quantity of zero or less is keyed on `lines`, e.g. `{"lines": ["Line 2: quantity must be more than zero."]}`.
 
 ### `POST /api/documents/{id}/finalize/`
 - **Roles**: `admin` only.
 - **Request Body**: `{}` (empty).
 - **Response (`200`)**: Full document detail object.
-- **Errors**: `400` if not `draft`, if the document has zero lines, if discount or freight is out of range, if DC exceeds PO quantity + tolerance, or if bill exceeds DC delivered quantity; `403` if non-admin.
+- **Errors**: `400` if not `draft`, if the document has zero lines, if discount or freight is out of range, if a linked DC or bill line has a quantity of zero or less (keyed on `lines`), if DC exceeds PO quantity + tolerance, if a DC on the bill is no longer finalized, or if the bill's total for a DC line plus what other finalized bills already billed exceeds its delivered quantity; `403` if non-admin.
 
 ### `POST /api/documents/{id}/definalize/`
 Returns a finalized document back to `draft`.
@@ -359,7 +360,7 @@ Creates a draft `po` from a finalized `quotation`.
 Creates a draft `dc` from a finalized `po`.
 - **Roles**: `admin`, `manager`, `accountant`.
 - **Request Body**:
-  - `quantities` (`object`, required): map of `po_line_id` (string key) -> quantity (`string`, e.g. `{"12": "8"}`)
+  - `quantities` (`object`, required): map of `po_line_id` (string key) -> quantity (`string`, e.g. `{"12": "8"}`). `0` leaves the line out; a negative quantity is a `400` keyed on `quantities`.
   - `date` (`string`, optional, `YYYY-MM-DD`, defaults to today)
   - `bilty_number`, `bilty_date`, `bilty_through` (optional)
 - **Response (`201`)**: Full document detail object for the new draft DC.
