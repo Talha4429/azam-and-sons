@@ -9,6 +9,7 @@ import {
   getLocalTodayIso,
   sanitizeDecimal,
 } from "@/lib/manager/format";
+import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type { DeliverableLine, DocumentDetail } from "@/lib/manager/types";
 
 function hasRemainingQty(value: string): boolean {
@@ -35,6 +36,15 @@ export default function CreateDcForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+
+  const isDirty =
+    !submitting &&
+    (Object.values(quantities).some((val) => val.trim() !== "") ||
+      biltyNumber.trim() !== "" ||
+      biltyDate !== "" ||
+      biltyThrough.trim() !== "");
+
+  useUnsavedChanges(isDirty);
 
   function setLineQuantity(poLineId: number, value: string) {
     setQuantities((prev) => ({ ...prev, [poLineId]: value }));

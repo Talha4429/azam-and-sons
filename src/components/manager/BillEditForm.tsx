@@ -9,7 +9,13 @@ import {
   type FieldErrors,
   type LineErrorMap,
 } from "@/lib/api";
-import { firstErrorText, sanitizeDecimal } from "@/lib/manager/format";
+import {
+  discountLimitError,
+  errorBanner,
+  firstErrorText,
+  linesSubtotal,
+  sanitizeDecimal,
+} from "@/lib/manager/format";
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type { DocumentDetail } from "@/lib/manager/types";
 
@@ -20,6 +26,17 @@ interface BillLineDraft {
   unitName: string;
   rate: string;
 }
+
+const FIELD_ERROR_KEYS = [
+  "date",
+  "gst_rate",
+  "discount",
+  "freight",
+  "gst_invoice_number",
+  "gst_invoice_date",
+  "notes",
+];
+const LINE_ERROR_KEYS = ["description", "quantity", "rate"];
 
 export default function BillEditForm({
   initialDocument,
@@ -132,6 +149,12 @@ export default function BillEditForm({
       }
     });
 
+    const discountLimit = discountLimitError(discount, linesSubtotal(lines));
+    if (discountLimit) {
+      nextFieldErrors.discount = discountLimit;
+      valid = false;
+    }
+
     if (!valid) {
       setFieldErrors(nextFieldErrors);
       setLineErrors(nextLineErrors);
@@ -168,7 +191,7 @@ export default function BillEditForm({
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setFormError(err.detail);
+        setFormError(errorBanner(err, FIELD_ERROR_KEYS, LINE_ERROR_KEYS));
         if (err.errors) setFieldErrors(err.errors);
         if (err.lineErrors) setLineErrors(err.lineErrors);
       } else {

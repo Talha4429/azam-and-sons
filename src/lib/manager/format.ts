@@ -1,3 +1,4 @@
+import type { FieldErrors, LineErrorMap } from "@/lib/api";
 import type { DocumentStatus, DocumentType } from "./types";
 
 const moneyFormatter = new Intl.NumberFormat("en-PK", {
@@ -101,16 +102,43 @@ export function formatPrintQuantity(value: string | null | undefined): string {
     return "";
   }
   const trimmed = value.trim();
-  const dotIndex = trimmed.indexOf(".");
-  if (dotIndex === -1) {
-    return `${trimmed}.00`;
-  }
-  const intPart = trimmed.slice(0, dotIndex) || "0";
-  const decPart = trimmed.slice(dotIndex + 1);
+  const sign = trimmed.startsWith("-") ? "-" : "";
+  const unsigned = sign ? trimmed.slice(1) : trimmed;
+  const dotIndex = unsigned.indexOf(".");
+  const rawInt = dotIndex === -1 ? unsigned : unsigned.slice(0, dotIndex);
+  const intPart = (rawInt || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const decPart = dotIndex === -1 ? "" : unsigned.slice(dotIndex + 1);
   if (decPart.length >= 3 && decPart[2] !== "0") {
-    return `${intPart}.${decPart.slice(0, 3)}`;
+    return `${sign}${intPart}.${decPart.slice(0, 3)}`;
   }
-  return `${intPart}.${decPart.padEnd(2, "0").slice(0, 2)}`;
+  return `${sign}${intPart}.${decPart.padEnd(2, "0").slice(0, 2)}`;
+}
+
+function toCents(value: string): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num * 100) : 0;
+}
+
+export function linesSubtotal(
+  lines: { quantity: string; rate: string }[]
+): number {
+  const cents = lines.reduce((sum, line) => {
+    const amount = Number(line.quantity) * Number(line.rate);
+    return Number.isFinite(amount) ? sum + Math.round(amount * 100) : sum;
+  }, 0);
+  return cents / 100;
+}
+
+export function discountLimitError(
+  discount: string,
+  subtotal: number
+): string | null {
+  if (toCents(discount) <= Math.round(subtotal * 100)) {
+    return null;
+  }
+  return `Discount ${formatMoney(discount)} is more than the goods subtotal ${formatMoney(
+    String(subtotal)
+  )}.`;
 }
 
 export function formatGstRate(value: string | null | undefined): string {
@@ -206,4 +234,27 @@ export function firstErrorText(
   if (!val) return null;
   if (typeof val === "string") return val;
   return val[0] ?? null;
+}
+
+export function errorBanner(
+  err: { detail: string; errors?: FieldErrors; lineErrors?: LineErrorMap[] },
+  fieldKeys: string[],
+  lineKeys: string[] = []
+): string {
+  const errors = err.errors ?? {};
+  const keys = Object.keys(errors);
+  const fieldShown = keys.some((key) => fieldKeys.includes(key));
+  const lineShown = (err.lineErrors ?? []).some((row) =>
+    Object.keys(row).some((key) => lineKeys.includes(key))
+  );
+  if (!fieldShown && !lineShown) {
+    return err.detail;
+  }
+  const others = keys
+    .filter((key) => !fieldKeys.includes(key))
+    .map((key) => firstErrorText(errors[key]))
+    .filter((msg): msg is string => Boolean(msg));
+  return others.length > 0
+    ? others.join(" ")
+    : "Please fix the highlighted fields before saving.";
 }

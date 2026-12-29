@@ -5,19 +5,80 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, type FieldErrors } from "@/lib/api";
 import {
+  discountLimitError,
+  errorBanner,
   firstErrorText,
   formatDate,
   formatDocNumber,
+  formatMoney,
   getLocalTodayIso,
   sanitizeDecimal,
 } from "@/lib/manager/format";
+import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type {
+  BillSuggestion,
+  BillSuggestionAmounts,
+  BillSuggestionPo,
   DocumentDetail,
   DocumentListItem,
   PaginatedResponse,
   Party,
 } from "@/lib/manager/types";
 import PartyPicker from "./PartyPicker";
+
+type AmountKey = "discount" | "freight";
+
+function poLabel(po: BillSuggestionPo): string {
+  return po.customer_po_number
+    ? `${po.number} (customer PO ${po.customer_po_number})`
+    : po.number;
+}
+
+function posWithAmount(
+  suggestion: BillSuggestion | null,
+  key: AmountKey
+): BillSuggestionPo[] {
+  if (!suggestion) return [];
+  return suggestion.pos.filter(
+    (po) => Number(po[key].po) !== 0 || Number(po[key].billed) !== 0
+  );
+}
+
+function PoAmountBreakdown({
+  pos,
+  amountKey,
+}: {
+  pos: BillSuggestionPo[];
+  amountKey: AmountKey;
+}) {
+  return (
+    <ul className="mt-2 space-y-1 rounded border border-gray-200 bg-mist/40 px-3 py-2 text-xs text-steel">
+      {pos.map((po) => {
+        const amounts: BillSuggestionAmounts = po[amountKey];
+        const overBilled = Number(amounts.remaining) < 0;
+        return (
+          <li key={po.id}>
+            <span className="font-medium text-navy">PO {poLabel(po)}</span>
+            {": "}total {formatMoney(amounts.po)} · already billed{" "}
+            {formatMoney(amounts.billed)} ·{" "}
+            <span className={overBilled ? "font-medium text-red-700" : ""}>
+              remaining {formatMoney(amounts.remaining)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const FIELD_ERROR_KEYS = [
+  "date",
+  "gst_rate",
+  "discount",
+  "freight",
+  "gst_invoice_number",
+  "gst_invoice_date",
+];
 
 export default function CreateBillForm({
   initialParty,
@@ -49,12 +110,67 @@ export default function CreateBillForm({
   const [gstRate, setGstRate] = useState("18");
   const [discount, setDiscount] = useState("0");
   const [freight, setFreight] = useState("0");
+  const [discountTouched, setDiscountTouched] = useState(false);
+  const [freightTouched, setFreightTouched] = useState(false);
+  const [userEdited, setUserEdited] = useState(false);
+  const [suggestionState, setSuggestionState] = useState<{
+    key: string;
+    data: BillSuggestion | null;
+    error: string | null;
+  }>({ key: "", data: null, error: null });
   const [gstInvoiceNumber, setGstInvoiceNumber] = useState("");
   const [gstInvoiceDate, setGstInvoiceDate] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  useUnsavedChanges(userEdited && !submitting);
+
+  const suggestionKey = [...selectedDcIds].sort((a, b) => a - b).join(",");
+  const suggestionLoading =
+    suggestionKey !== "" && suggestionState.key !== suggestionKey;
+  const suggestion =
+    suggestionState.key === suggestionKey ? suggestionState.data : null;
+  const suggestionError =
+    suggestionState.key === suggestionKey ? suggestionState.error : null;
+
+  const discountPos = posWithAmount(suggestion, "discount");
+  const freightPos = posWithAmount(suggestion, "freight");
+  const suggestedDiscount =
+    suggestion && discountPos.length > 0 ? suggestion.suggested_discount : null;
+  const suggestedFreight =
+    suggestion && freightPos.length > 0 ? suggestion.suggested_freight : null;
+  const discountValue =
+    !discountTouched && suggestedDiscount !== null ? suggestedDiscount : discount;
+  const freightValue =
+    !freightTouched && suggestedFreight !== null ? suggestedFreight : freight;
+
+  useEffect(() => {
+    if (!suggestionKey) {
+      return;
+    }
+    let cancelled = false;
+    const qs = new URLSearchParams({ dc_ids: suggestionKey });
+
+    apiFetch<BillSuggestion>(`/api/documents/bill-suggestion?${qs.toString()}`)
+      .then((res) => {
+        if (cancelled) return;
+        setSuggestionState({ key: suggestionKey, data: res, error: null });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.detail
+            : "Unable to load the PO discount and freight.";
+        setSuggestionState({ key: suggestionKey, data: null, error: msg });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [suggestionKey]);
 
   const dcKey = selectedParty ? `${selectedParty.id}|${dcPage}` : "";
   const dcLoading = Boolean(selectedParty) && dcState.key !== dcKey;
@@ -99,6 +215,7 @@ export default function CreateBillForm({
   }, [selectedParty, dcPage]);
 
   function handleSelectParty(party: Party) {
+    setUserEdited(true);
     setSelectedParty(party);
     setSelectedDcIds([]);
     setDcPage(1);
@@ -106,6 +223,7 @@ export default function CreateBillForm({
   }
 
   function handleClearParty() {
+    setUserEdited(true);
     setSelectedParty(null);
     setSelectedDcIds([]);
     setDcPage(1);
@@ -134,6 +252,17 @@ export default function CreateBillForm({
       return;
     }
 
+    if (suggestion) {
+      const discountLimit = discountLimitError(
+        discountValue,
+        Number(suggestion.goods_value)
+      );
+      if (discountLimit) {
+        setFieldErrors({ discount: discountLimit });
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -145,8 +274,8 @@ export default function CreateBillForm({
             dc_ids: selectedDcIds,
             date,
             gst_rate: chargeGst ? gstRate.trim() : null,
-            discount: discount.trim() || "0",
-            freight: freight.trim() || "0",
+            discount: discountValue.trim() || "0",
+            freight: freightValue.trim() || "0",
             gst_invoice_number: gstInvoiceNumber.trim(),
             gst_invoice_date: gstInvoiceDate || null,
           },
@@ -156,7 +285,7 @@ export default function CreateBillForm({
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setFormError(err.detail);
+        setFormError(errorBanner(err, FIELD_ERROR_KEYS));
         if (err.errors) {
           setFieldErrors(err.errors);
         }
@@ -177,6 +306,31 @@ export default function CreateBillForm({
     return dcPage + 1;
   })();
 
+  function suggestionNote(
+    pos: BillSuggestionPo[],
+    suggested: string | null,
+    touched: boolean
+  ): string | null {
+    if (suggested === null) return null;
+    const source = `${pos.length > 1 ? "POs" : "PO"} ${pos
+      .map(poLabel)
+      .join(", ")}`;
+    return touched
+      ? `Suggested from ${source}: ${formatMoney(suggested)}.`
+      : `Filled in from ${source}: ${formatMoney(suggested)}. You can change it.`;
+  }
+
+  const discountNote = suggestionNote(
+    discountPos,
+    suggestedDiscount,
+    discountTouched
+  );
+  const freightNote = suggestionNote(
+    freightPos,
+    suggestedFreight,
+    freightTouched
+  );
+
   const dateError = firstErrorText(fieldErrors.date);
   const gstRateError = firstErrorText(fieldErrors.gst_rate);
   const discountError = firstErrorText(fieldErrors.discount);
@@ -185,7 +339,12 @@ export default function CreateBillForm({
   const gstInvDateError = firstErrorText(fieldErrors.gst_invoice_date);
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      onChange={() => setUserEdited(true)}
+      noValidate
+      className="space-y-6"
+    >
       <div aria-live="polite">
         {formError && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -303,6 +462,17 @@ export default function CreateBillForm({
           Bill Header
         </h2>
 
+        {suggestionLoading && (
+          <p className="text-xs text-steel">
+            Checking the POs for discount and freight...
+          </p>
+        )}
+        {suggestionError && (
+          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Could not load the PO discount and freight: {suggestionError}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label
@@ -377,13 +547,22 @@ export default function CreateBillForm({
               id={`${formId}-discount`}
               type="text"
               inputMode="decimal"
-              value={discount}
+              value={discountValue}
               aria-invalid={Boolean(discountError)}
-              onChange={(e) => setDiscount(sanitizeDecimal(e.target.value))}
+              onChange={(e) => {
+                setDiscount(sanitizeDecimal(e.target.value));
+                setDiscountTouched(true);
+              }}
               className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
             />
             {discountError && (
               <p className="mt-1 text-xs text-red-700">{discountError}</p>
+            )}
+            {discountNote && (
+              <p className="mt-1 text-xs text-brand-dark">{discountNote}</p>
+            )}
+            {discountPos.length > 0 && (
+              <PoAmountBreakdown pos={discountPos} amountKey="discount" />
             )}
           </div>
 
@@ -398,13 +577,22 @@ export default function CreateBillForm({
               id={`${formId}-freight`}
               type="text"
               inputMode="decimal"
-              value={freight}
+              value={freightValue}
               aria-invalid={Boolean(freightError)}
-              onChange={(e) => setFreight(sanitizeDecimal(e.target.value))}
+              onChange={(e) => {
+                setFreight(sanitizeDecimal(e.target.value));
+                setFreightTouched(true);
+              }}
               className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
             />
             {freightError && (
               <p className="mt-1 text-xs text-red-700">{freightError}</p>
+            )}
+            {freightNote && (
+              <p className="mt-1 text-xs text-brand-dark">{freightNote}</p>
+            )}
+            {freightPos.length > 0 && (
+              <PoAmountBreakdown pos={freightPos} amountKey="freight" />
             )}
           </div>
 

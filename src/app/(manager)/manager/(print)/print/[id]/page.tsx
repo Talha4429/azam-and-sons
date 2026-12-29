@@ -1,7 +1,10 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { serverApiFetch } from "@/lib/server-api";
 import {
   formatDocNumber,
+  formatDocType,
   formatGstRate,
   formatMoney,
   formatPrintDate,
@@ -32,6 +35,33 @@ function joinRefValues(
     .join(", ");
 }
 
+const getDocument = cache((id: string) =>
+  serverApiFetch<DocumentDetail>(`/api/documents/${encodeURIComponent(id)}/`)
+);
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const result = await getDocument(id);
+
+  if (!result.ok) {
+    return {};
+  }
+
+  const doc = result.data;
+  return {
+    title: {
+      absolute: `${formatDocType(doc.document_type)} ${formatDocNumber(
+        doc.number,
+        doc.revision
+      )}`,
+    },
+  };
+}
+
 export default async function ManagerPrintPage({
   params,
 }: {
@@ -40,9 +70,7 @@ export default async function ManagerPrintPage({
   const { id } = await params;
 
   const [docResult, companyResult] = await Promise.all([
-    serverApiFetch<DocumentDetail>(
-      `/api/documents/${encodeURIComponent(id)}/`
-    ),
+    getDocument(id),
     serverApiFetch<CompanyProfile>("/api/company/"),
   ]);
 
@@ -106,6 +134,8 @@ export default async function ManagerPrintPage({
     : [];
 
   const isDc = doc.document_type === "dc";
+  const hasDiscount = Number(doc.discount) > 0;
+  const hasFreight = Number(doc.freight) > 0;
   const itemColumnHeader =
     doc.document_type === "quotation" ? "DESCRIPTION" : "Item";
 
@@ -484,6 +514,36 @@ export default async function ManagerPrintPage({
           <div className="mt-2 flex justify-end">
             <table className="border-collapse border border-black text-[11px]">
               <tbody>
+                {hasDiscount && (
+                  <>
+                    <tr>
+                      <td className="border border-black px-3 py-1">
+                        Gross Amount
+                      </td>
+                      <td className="border border-black px-3 py-1 text-right min-w-28">
+                        {formatMoney(doc.subtotal)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-black px-3 py-1">
+                        Less Discount
+                      </td>
+                      <td className="border border-black px-3 py-1 text-right min-w-28">
+                        {formatMoney(doc.discount)}
+                      </td>
+                    </tr>
+                  </>
+                )}
+                {hasFreight && (
+                  <tr>
+                    <td className="border border-black px-3 py-1">
+                      Add Freight
+                    </td>
+                    <td className="border border-black px-3 py-1 text-right min-w-28">
+                      {formatMoney(doc.freight)}
+                    </td>
+                  </tr>
+                )}
                 <tr className="font-bold">
                   <td className="border border-black px-3 py-1">
                     TOTAL EXCLUSIVE GST

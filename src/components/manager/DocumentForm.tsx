@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, type FieldErrors, type LineErrorMap } from "@/lib/api";
 import {
+  discountLimitError,
+  errorBanner,
   firstErrorText,
   getLocalTodayIso,
+  linesSubtotal,
   sanitizeDecimal,
 } from "@/lib/manager/format";
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
@@ -45,6 +48,20 @@ function createEmptyLine(key: string, defaultUnitId: string): LineDraft {
     rate: "",
   };
 }
+
+const FIELD_ERROR_KEYS = [
+  "party",
+  "date",
+  "contact",
+  "inquiry_reference",
+  "inquiry_date",
+  "customer_po_number",
+  "customer_po_date",
+  "project",
+  "discount",
+  "notes",
+];
+const LINE_ERROR_KEYS = ["description", "quantity", "unit", "rate"];
 
 export default function DocumentForm({
   mode,
@@ -259,6 +276,12 @@ export default function DocumentForm({
       }
     });
 
+    const discountLimit = discountLimitError(discount, linesSubtotal(lines));
+    if (discountLimit) {
+      nextFieldErrors.discount = discountLimit;
+      valid = false;
+    }
+
     if (!valid) {
       setFieldErrors(nextFieldErrors);
       setLineErrors(nextLineErrors);
@@ -334,7 +357,7 @@ export default function DocumentForm({
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setFormError(err.detail);
+        setFormError(errorBanner(err, FIELD_ERROR_KEYS, LINE_ERROR_KEYS));
         if (err.errors) {
           setFieldErrors(err.errors);
         }

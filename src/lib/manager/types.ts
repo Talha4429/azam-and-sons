@@ -261,3 +261,28 @@ export interface DeliverableLine {
   delivered_quantity: string;
   remaining_quantity: string;
 }
+
+export interface BillSuggestionAmounts {
+  po: string;
+  billed: string;
+  remaining: string;
+  suggested: string;
+}
+
+export interface BillSuggestionPo {
+  id: number;
+  number: string;
+  customer_po_number: string | null;
+  goods_value: string;
+  bill_goods_value: string;
+  completes_po: boolean;
+  discount: BillSuggestionAmounts;
+  freight: BillSuggestionAmounts;
+}
+
+export interface BillSuggestion {
+  goods_value: string;
+  suggested_discount: string;
+  suggested_freight: string;
+  pos: BillSuggestionPo[];
+}

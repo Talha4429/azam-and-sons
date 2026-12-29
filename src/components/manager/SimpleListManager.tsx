@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api";
 import { firstErrorText } from "@/lib/manager/format";
+import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 
 export interface SimpleListItem {
   id: number;
@@ -39,6 +40,16 @@ export default function SimpleListManager({
   const [savingRowId, setSavingRowId] = useState<number | null>(null);
   const [rowError, setRowError] = useState<Record<number, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
+
+  const editingItem = items.find((item) => item.id === editingId);
+  const isDirty =
+    newName.trim() !== "" ||
+    newShortName.trim() !== "" ||
+    (editingItem !== undefined &&
+      (editName !== editingItem.name ||
+        editShortName !== (editingItem.short_name ?? "")));
+
+  useUnsavedChanges(canWrite && isDirty);
 
   const [pendingFocusId, setPendingFocusId] = useState<number | null>(null);
   const rowRefs = useRef<Record<number, HTMLLIElement | null>>({});
