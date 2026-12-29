@@ -7,13 +7,15 @@ export class ApiError extends Error {
   errors?: FieldErrors;
   lineErrors?: LineErrorMap[];
   hasDetail: boolean;
+  code?: string;
 
   constructor(
     status: number,
     detail: string,
     errors?: FieldErrors,
     hasDetail = true,
-    lineErrors?: LineErrorMap[]
+    lineErrors?: LineErrorMap[],
+    code?: string
   ) {
     super(detail);
     this.name = "ApiError";
@@ -22,6 +24,7 @@ export class ApiError extends Error {
     this.errors = errors;
     this.hasDetail = hasDetail;
     this.lineErrors = lineErrors;
+    this.code = code;
   }
 }
 
@@ -76,6 +79,8 @@ function extractFieldErrors(source: Record<string, unknown>): {
 
   return { fieldErrors, lineErrors, firstMessage };
 }
+
+const CHANGE_PASSWORD_PATH = "/manager/change-password";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -156,13 +161,29 @@ export async function apiFetch<T>(
       ? (payloadObj!.detail as string)
       : extracted.firstMessage || `Request failed with status ${response.status}.`;
 
+    const code =
+      payloadObj && typeof payloadObj.code === "string"
+        ? payloadObj.code
+        : undefined;
+
+    if (
+      response.status === 403 &&
+      code === "password_change_required" &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== CHANGE_PASSWORD_PATH
+    ) {
+      window.location.assign(CHANGE_PASSWORD_PATH);
+      return new Promise<T>(() => {});
+    }
+
     const hasFieldErrors = Object.keys(extracted.fieldErrors).length > 0;
     throw new ApiError(
       response.status,
       detail,
       hasFieldErrors ? extracted.fieldErrors : undefined,
       hasDetail,
-      extracted.lineErrors
+      extracted.lineErrors,
+      code
     );
   }
 

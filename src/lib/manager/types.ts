@@ -3,6 +3,44 @@ export interface ManagerUser {
   username: string;
   full_name: string;
   role: string;
+  must_change_password: boolean;
+}
+
+export const STAFF_ROLES = ["admin", "manager", "accountant", "data_entry"] as const;
+
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export interface StaffUser {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  must_change_password: boolean;
+  last_login: string | null;
+  date_joined: string;
+}
+
+export interface StaffUserCreated extends StaffUser {
+  temporary_password: string;
+}
+
+export interface StaffPasswordReset {
+  id: number;
+  username: string;
+  temporary_password: string;
+}
+
+export interface StaffEvent {
+  id: number;
+  action: string;
+  actor: number | null;
+  actor_username: string | null;
+  note: string;
+  created_at: string;
 }
 
 export type DocumentType = "quotation" | "po" | "dc" | "bill";

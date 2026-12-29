@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { checkManagerSession } from "@/lib/manager/session";
 import ServerUnreachable from "@/components/manager/ServerUnreachable";
 
@@ -19,6 +20,10 @@ export default async function ManagerPrintLayout({
 
   if (!session.ok) {
     return <ServerUnreachable detail={session.detail} />;
+  }
+
+  if (session.user.must_change_password) {
+    redirect("/manager/change-password");
   }
 
   return (

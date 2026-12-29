@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { ManagerUser } from "@/lib/manager/types";
 
 export type ServerApiResult<T> =
@@ -57,6 +58,13 @@ export async function serverApiFetch<T>(
   const payload = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
+    if (
+      response.status === 403 &&
+      payload &&
+      payload.code === "password_change_required"
+    ) {
+      redirect("/manager/change-password");
+    }
     const detail =
       payload && typeof payload.detail === "string" && payload.detail
         ? payload.detail

@@ -34,6 +34,36 @@ export function formatDate(value: string | null | undefined): string {
   return `${day}/${month}/${year}`;
 }
 
+const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Karachi",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  const parts: Record<string, string> = {};
+  for (const part of dateTimeFormatter.formatToParts(parsed)) {
+    parts[part.type] = part.value;
+  }
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
+export function formatEventAction(action: string): string {
+  const text = action.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function formatDocNumber(number: string, revision: number): string {
   return revision > 0 ? `${number} (Rev ${revision})` : number;
 }

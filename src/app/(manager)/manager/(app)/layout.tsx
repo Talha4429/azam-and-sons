@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { checkManagerSession } from "@/lib/manager/session";
 import { formatRole } from "@/lib/manager/format";
 import ServerUnreachable from "@/components/manager/ServerUnreachable";
-import LogoutButton from "./LogoutButton";
+import LogoutButton from "@/components/manager/LogoutButton";
 
 const documentLinks = [
   { label: "All", href: "/manager/documents" },
@@ -34,7 +35,15 @@ export default async function ManagerAppLayout({
   }
 
   const user = session.user;
+  if (user.must_change_password) {
+    redirect("/manager/change-password");
+  }
+
   const displayName = user.full_name || user.username;
+  const isAdmin = user.role.toLowerCase() === "admin";
+  const visibleMasterLinks = isAdmin
+    ? [...masterLinks, { label: "Staff", href: "/manager/staff" }]
+    : masterLinks;
 
   return (
     <div className="min-h-screen flex flex-col bg-mist">
@@ -61,6 +70,12 @@ export default async function ManagerAppLayout({
                 {formatRole(user.role)}
               </p>
             </div>
+            <Link
+              href="/manager/change-password"
+              className="text-sm font-medium text-brand hover:text-brand-dark hover:underline"
+            >
+              Change password
+            </Link>
             <LogoutButton />
           </div>
         </div>
@@ -107,7 +122,7 @@ export default async function ManagerAppLayout({
                 Masters
               </span>
               <ul className="mt-1 space-y-0.5 pl-3 border-l border-gray-200 ml-3">
-                {masterLinks.map((item) => (
+                {visibleMasterLinks.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
