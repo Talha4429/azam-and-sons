@@ -14,6 +14,15 @@ All endpoints use Django session authentication (`SessionAuthentication`) with C
 - Quantity fields have 3 decimal places in responses (e.g. `"8.000"`). Input quantities may be passed as decimal strings (e.g. `"8"` or `"8.000"`).
 - `rate` and `amount` are `null` on `dc` (Delivery Challan) lines. `gst_rate` is `null` on `quotation` and `po` documents.
 
+### Discount and freight limits
+On quotations, POs and bills, `discount` cannot be negative or more than the goods subtotal, and `freight` cannot be negative. Totals are recalculated and checked whenever a draft is created, updated, revised or finalized. A refusal is a `400` keyed on the field:
+```json
+{
+  "detail": "discount: Discount 5,000.00 is more than the goods subtotal 1,476.00.",
+  "errors": {"discount": ["Discount 5,000.00 is more than the goods subtotal 1,476.00."]}
+}
+```
+
 ### Dates and Timestamps
 - Date fields (`date`, `inquiry_date`, `customer_po_date`, `bilty_date`, `gst_invoice_date`) use ISO 8601 `YYYY-MM-DD` format (e.g. `"2026-11-03"`).
 - Datetime fields (`finalized_at`, `posted_at`, `created_at`) use ISO 8601 timestamps in the configured timezone (`Asia/Karachi`, `+05:00`).
@@ -307,7 +316,7 @@ Updates a draft document.
 - **Roles**: `admin` only.
 - **Request Body**: `{}` (empty).
 - **Response (`200`)**: Full document detail object.
-- **Errors**: `400` if not `draft`, if the document has zero lines, if DC exceeds PO quantity + tolerance, or if bill exceeds DC delivered quantity; `403` if non-admin.
+- **Errors**: `400` if not `draft`, if the document has zero lines, if discount or freight is out of range, if DC exceeds PO quantity + tolerance, or if bill exceeds DC delivered quantity; `403` if non-admin.
 
 ### `POST /api/documents/{id}/definalize/`
 Returns a finalized document back to `draft`.
@@ -366,7 +375,39 @@ Creates a draft `bill` from one or more finalized `dc` documents of the same par
   - `freight` (`string`, optional, default `"0.00"`)
   - `gst_invoice_number`, `gst_invoice_date` (optional)
 - **Response (`201`)**: Full document detail object for the new draft bill.
-- **Errors**: `400` naming any missing IDs in `dc_ids`, or if any DC is not finalized, belongs to a different party, or is already fully billed.
+- **Errors**: `400` keyed on `dc_ids` naming any missing IDs or a DC listed more than once; `400` if discount or freight is out of range (see [Discount and freight limits](#discount-and-freight-limits)), or if any DC is not finalized, belongs to a different party, or is already fully billed.
+
+### `GET /api/documents/bill-suggestion/`
+Suggests a discount and freight for a bill made from the given DCs. Read-only: nothing is saved, and `create-bill` accepts other values.
+- **Roles**: Any authenticated user.
+- **Query Params**: `dc_ids` (required): DC IDs separated by commas, e.g. `?dc_ids=19,20`. Repeated IDs count once.
+- **Rules** (the same for discount and freight, worked out for each PO):
+  - Normal bill: PO amount x (value of the PO's goods in this bill / the PO's goods value), never more than what remains.
+  - Completing bill (`completes_po: true`): everything that remains. A bill completes a PO when every PO line is fully delivered and no delivered quantity is left unbilled after it.
+  - A suggestion is never below zero, and a suggested discount never exceeds the value of the goods in the bill.
+  - `billed` counts finalized bills only. `remaining` is negative if more was billed than the PO allowed.
+  - When an earlier bill covers several POs, its discount and freight are divided between them in proportion to each PO's own share.
+- **Response (`200`)**:
+  ```json
+  {
+    "goods_value": "43875.00",
+    "suggested_discount": "300.00",
+    "suggested_freight": "0.00",
+    "pos": [
+      {
+        "id": 18,
+        "number": "413-26",
+        "customer_po_number": "123456",
+        "goods_value": "87750.00",
+        "bill_goods_value": "43875.00",
+        "completes_po": false,
+        "discount": {"po": "600.00", "billed": "0.00", "remaining": "600.00", "suggested": "300.00"},
+        "freight": {"po": "0.00", "billed": "0.00", "remaining": "0.00", "suggested": "0.00"}
+      }
+    ]
+  }
+  ```
+- **Errors**: `400` keyed on `dc_ids` if it is missing, not a list of numbers, or names unknown IDs; `400` if any document is not a finalized DC, belongs to a different party, or is already fully billed.
 
 ### `GET /api/documents/{id}/deliverable/`
 Returns PO lines with remaining deliverable quantities using `delivered_quantity` and `po_line_balance`. This endpoint is intentionally unpaginated.
