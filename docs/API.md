@@ -262,11 +262,11 @@ Ordered by `name`.
   Request: `{"name": "Boiler Expansion", "is_active": true}` -> Response (`201`): `{"id": 1, "name": "Boiler Expansion", "is_active": true}`
 
 ### `GET /api/terms-templates/`, `POST /api/terms-templates/`, `GET /api/terms-templates/{id}/`, `PUT /api/terms-templates/{id}/`, `PATCH /api/terms-templates/{id}/`
-Ordered by `document_type`, `title`. At most one template per `document_type` may have `is_active: true`: creating or updating an active template automatically deactivates any other active template of that `document_type` in the same transaction. Editing a template only affects documents created afterwards.
+Ordered by `document_type`, `title`. At most one template per `document_type` may have `is_active: true`: creating or updating an active template automatically deactivates any other active template of that `document_type` in the same transaction. Editing a template only affects documents created afterwards. A quotation template may contain `{validity_days}`, typed exactly like that; each quotation's `terms_text` gets its own number there. Other document types print it as typed.
 - **Roles**: `GET` any authenticated user; writes `admin` only.
 - **Fields**: `id`, `document_type` (`quotation`, `po`, `dc`, `bill`), `title` (`string`, required), `body` (`string`), `is_active` (`bool`).
 - **Example (`POST /api/terms-templates/`)**:
-  Request: `{"document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for 15 days.", "is_active": true}` -> Response (`201`): `{"id": 5, "document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for 15 days.", "is_active": true}`
+  Request: `{"document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for {validity_days} days.", "is_active": true}` -> Response (`201`): `{"id": 5, "document_type": "quotation", "title": "Standard 2027", "body": "Rates valid for {validity_days} days.", "is_active": true}`
 
 ---
 
@@ -285,7 +285,7 @@ Paginated list ordered by `-date`, `-id`.
   - `has_unbilled_dcs`: `true`/`1`/`yes` returns only POs with a finalized DC that still has something to bill; `false`/`0`/`no` returns the other POs; any other value is a `400`. Works with `search` and the other filters.
   - `po`: PO ID (`int`). Returns only that PO's finalized DCs that still have something to bill, with the extra fields below
   - `page`: page number
-- **Result Item Fields**: `id`, `document_type`, `number`, `revision`, `date`, `status`, `party`, `party_name`, `customer_po_number` (`null` except for POs), `subtotal`, `discount`, `gst_rate`, `gst_amount`, `freight`, `total`.
+- **Result Item Fields**: `id`, `document_type`, `number`, `revision`, `date`, `due_date` (`null` except for quotations), `status`, `party`, `party_name`, `customer_po_number` (`null` except for POs), `subtotal`, `discount`, `gst_rate`, `gst_amount`, `freight`, `total`.
 - **What counts as billed**: finalized bills only. A DC on a draft bill is still unbilled, so it and its PO stay listed.
 - **Extra fields with `po`** (e.g. `?type=dc&po=18`): `items_summary` and `unbilled_lines` cover only lines with something left to bill.
   ```json
@@ -322,16 +322,20 @@ Creates a draft document, assigns a sequence number, copies party snapshot and d
   - `gst_rate` (`string|null`, optional; forced `null` for `quotation` and `po`)
   - `freight` (`string`, optional, default `"0.00"`)
   - `inquiry_reference`, `inquiry_date` (optional, quotation)
+  - `due_date` (`string|null`, optional, `YYYY-MM-DD`, quotations only): may be before `date`
+  - `validity_days` (`int`, optional, `1` to `365`, quotations only): defaults to `15`; fills `{validity_days}` in the terms
   - `customer_po_number`, `customer_po_date` (optional, PO)
   - `bilty_number`, `bilty_date`, `bilty_through` (optional, DC)
   - `gst_invoice_number`, `gst_invoice_date` (optional, bill)
   - `lines` (`array`, optional, default `[]`): each item has `description` (`string`, required), `quantity` (`string`, required), `line_no` (`int`, optional), `item` (`int|null`, optional), `unit` (`int|null`, optional), `rate` (`string|null`, optional), `packing` (`string`, optional). `description` is the customer's wording and is never changed by `item`. An inactive item is a `400` keyed on `lines`.
 - **Response (`201`)**: Full document detail object.
+- **Errors**: `400` keyed on `due_date` or `validity_days` if the value is invalid, or if it is sent for a `po`, `dc` or `bill` (a `null` `due_date` is accepted).
 
 ### `GET /api/documents/{id}/`
 Returns full document detail including `lines`, `events`, `parent`, `children`, `references`, `case_documents`, and `progress` on PO lines.
 - **Roles**: Any authenticated user.
 - **Line `item`**: `{"id": 5, "name": "Ball Valve DN12", "thumbnail_url": "/media/items/thumbs/....webp"}`, or `null` for a free-text line. `thumbnail_url` is `null` if the item has no picture. The name and picture are the item's current ones, on finalized documents too. The item is copied from quotation to PO, DC and bill.
+- **`validity_days`**: `int` on quotations, `null` on other types and on quotations locked before this field was added.
 - **`references` block**: Contains `quotations`, `pos`, and `dcs` arrays (ordered by `date`, then `number`; not included in list items). Each item has `id`, `number`, `revision`, `date`, `status`, `customer_po_number`, `customer_po_date` (`customer_po_*` are `null` except for POs). Ancestors are included regardless of status (e.g. `superseded` or `void`). For a `quotation`, all three arrays are empty; for a `po`, `quotations` is populated; for a `dc`, `quotations` and `pos` are populated; for a `bill`, all three are populated.
 - **`case_documents` list**: Every document in the same case, including this one (`is_current: true`). Use it for related documents; `references` lists only what this document was made from. Each item has the `references` item fields plus `document_type` and `is_current`.
   - A case is everything reachable through line links in both directions. A quotation with two POs is one case, and a bill covering DCs from two quotations joins both. Documents without linked lines, such as quotation revisions, are joined through `parent`.
@@ -340,7 +344,12 @@ Returns full document detail including `lines`, `events`, `parent`, `children`, 
 ### `PUT /api/documents/{id}/`, `PATCH /api/documents/{id}/`
 Updates a draft document.
 - **Roles**: Any authenticated user.
-- **Request Body**: Any subset (for `PATCH`) of `date`, `contact`, `project`, `terms_text`, `notes`, `discount`, `gst_rate`, `freight`, `inquiry_reference`, `inquiry_date`, `customer_po_number`, `customer_po_date`, `bilty_number`, `bilty_date`, `bilty_through`, `gst_invoice_number`, `gst_invoice_date`, `lines`.
+- **Request Body**: Any subset (for `PATCH`) of `date`, `contact`, `project`, `terms_text`, `notes`, `discount`, `gst_rate`, `freight`, `inquiry_reference`, `inquiry_date`, `due_date`, `validity_days`, `customer_po_number`, `customer_po_date`, `bilty_number`, `bilty_date`, `bilty_through`, `gst_invoice_number`, `gst_invoice_date`, `lines`.
+- **Quotation terms**: `terms_text` always has the number filled in.
+  - Changing `validity_days` updates it from the wording the quotation was created with, even if the template was edited since.
+  - New `terms_text` replaces that wording and may contain `{validity_days}`. Without it, the text is kept as sent and `validity_days` does not change it. Sending the current text back changes nothing.
+  - `null` clears `due_date`, but is a `400` for `validity_days`. The rules for other document types are the same as on create.
+  - A draft from before `validity_days` existed gets `15` when it is next saved or finalized.
 - **Line `id` semantics when `lines` is provided**:
   - A line with an `id` belonging to this document is updated in place (`source_line` is preserved).
   - A line without an `id` creates a new line (allowed only on `quotation` and `po` drafts; refused with `400` on `dc` and `bill` drafts).
@@ -374,7 +383,7 @@ Marks a `draft` document as `void`. The number is never reused.
 - **Errors**: `400` if document is not `draft`; `403` if `data_entry` tries to void another user's draft.
 
 ### `POST /api/documents/{id}/revise/`
-Marks a finalized `quotation` as `superseded` and creates a new `draft` revision (`revision + 1`) with the same `number`.
+Marks a finalized `quotation` as `superseded` and creates a new `draft` revision (`revision + 1`) with the same `number`. The revision keeps `due_date`, `validity_days` and the terms.
 - **Roles**: `admin`, `manager`, `accountant`.
 - **Request Body**: `{}` (empty).
 - **Response (`201`)**: Full document detail object for the new draft revision.
@@ -468,6 +477,8 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
   "date": "2026-11-03",
   "inquiry_reference": "EMAIL",
   "inquiry_date": "2026-11-02",
+  "due_date": "2026-11-10",
+  "validity_days": 30,
   "lines": [
     {
       "description": "VALVE BALL DN12 MM PN10MM SS SCREWED",
@@ -547,6 +558,7 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
   "number": "1-26",
   "revision": 0,
   "date": "2026-11-03",
+  "due_date": "2026-11-10",
   "status": "finalized",
   "party": 1,
   "party_name": "Sitara Chemical Industries Ltd.",
@@ -565,7 +577,8 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
   "contact_designation": "Procurement Officer",
   "contact_email": "walid.asghar@sitara.com.pk",
   "project": null,
-  "terms_text": "Rates are valid for 15 days, but after expiry you can ask for an extension.\n...",
+  "validity_days": 30,
+  "terms_text": "Rates are valid for 30 days, but after expiry you can ask for an extension.\n...",
   "notes": "",
   "inquiry_reference": "EMAIL",
   "inquiry_date": "2026-11-02",
