@@ -33,12 +33,18 @@ export default function DocumentActions({
   status,
   isPosted,
   userRole,
+  poId,
+  deliveryComplete,
+  hasUnbilled,
 }: {
   documentId: number;
   documentType: DocumentType;
   status: DocumentStatus;
   isPosted: boolean;
   userRole: string;
+  poId: number | null;
+  deliveryComplete: boolean;
+  hasUnbilled: boolean;
 }) {
   const router = useRouter();
   const dialogId = useId();
@@ -74,8 +80,21 @@ export default function DocumentActions({
     QUOTATION_FLOW_ROLES.has(role);
   const showCreateBill =
     status === "finalized" &&
-    documentType === "dc" &&
+    (documentType === "po" || documentType === "dc") &&
+    poId !== null &&
     QUOTATION_FLOW_ROLES.has(role);
+  const createBillHref =
+    documentType === "dc"
+      ? `/manager/documents/create-bill?po=${poId}&dc=${documentId}`
+      : `/manager/documents/create-bill?po=${poId}`;
+  const disabledReasons = [
+    showCreateDc && deliveryComplete
+      ? "Everything on this PO has been delivered."
+      : null,
+    showCreateBill && !hasUnbilled && documentType === "dc"
+      ? "Everything on this DC has been billed."
+      : null,
+  ].filter((reason): reason is string => reason !== null);
   const showRevise =
     status === "finalized" &&
     documentType === "quotation" &&
@@ -311,23 +330,41 @@ export default function DocumentActions({
             </button>
           )}
 
-          {showCreateDc && (
-            <Link
-              href={`/manager/documents/${documentId}/create-dc`}
-              className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
-            >
-              Create DC
-            </Link>
-          )}
+          {showCreateDc &&
+            (deliveryComplete ? (
+              <span
+                aria-disabled="true"
+                className="rounded bg-gray-200 px-3.5 py-1.5 text-sm font-medium text-steel cursor-not-allowed"
+              >
+                Create DC
+              </span>
+            ) : (
+              <Link
+                href={`/manager/documents/${documentId}/create-dc`}
+                className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
+              >
+                Create DC
+              </Link>
+            ))}
 
-          {showCreateBill && (
-            <Link
-              href={`/manager/documents/create-bill?dc=${documentId}`}
-              className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
-            >
-              Create bill
-            </Link>
-          )}
+          {showCreateBill &&
+            (hasUnbilled ? (
+              <Link
+                href={createBillHref}
+                className="rounded bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark transition-colors"
+              >
+                Create bill
+              </Link>
+            ) : (
+              documentType === "dc" && (
+                <span
+                  aria-disabled="true"
+                  className="rounded bg-gray-200 px-3.5 py-1.5 text-sm font-medium text-steel cursor-not-allowed"
+                >
+                  Create bill
+                </span>
+              )
+            ))}
 
           {showRevise && (
             <button
@@ -369,6 +406,14 @@ export default function DocumentActions({
             </button>
           )}
       </div>
+
+      {disabledReasons.length > 0 && (
+        <div className="space-y-0.5 text-xs text-steel">
+          {disabledReasons.map((reason) => (
+            <p key={reason}>{reason}</p>
+          ))}
+        </div>
+      )}
 
       <div aria-live="polite">
         {successMessage && (

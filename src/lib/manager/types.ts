@@ -56,6 +56,7 @@ export interface DocumentListItem {
   party_name: string;
   date: string;
   status: DocumentStatus;
+  customer_po_number?: string | null;
   subtotal?: string | null;
   discount?: string | null;
   gst_rate?: string | null;
@@ -63,6 +64,22 @@ export interface DocumentListItem {
   freight?: string | null;
   total: string | null;
   total_quantity?: string | null;
+}
+
+export interface UnbilledDcLine {
+  dc_line_id: number;
+  line_no: number;
+  description: string;
+  unit: string | null;
+  delivered_quantity: string;
+  billed_quantity: string;
+  unbilled_quantity: string;
+}
+
+export interface UnbilledDc extends DocumentListItem {
+  po: { id: number; number: string; customer_po_number: string | null };
+  items_summary: string;
+  unbilled_lines: UnbilledDcLine[];
 }
 
 export interface PaginatedResponse<T> {
@@ -119,6 +136,11 @@ export interface DocumentReferenceItem {
   status: DocumentStatus;
   customer_po_number: string | null;
   customer_po_date: string | null;
+}
+
+export interface CaseDocument extends DocumentReferenceItem {
+  document_type: DocumentType;
+  is_current: boolean;
 }
 
 export interface DocumentReferences {
@@ -188,6 +210,7 @@ export interface DocumentDetail {
   parent?: DocumentRef | null;
   children?: DocumentRef[];
   references: DocumentReferences;
+  case_documents: CaseDocument[];
 }
 
 export interface PartyContact {

@@ -11,6 +11,7 @@ import {
   formatDate,
   formatDocNumber,
   formatMoney,
+  formatPrintQuantity,
   getLocalTodayIso,
   sanitizeDecimal,
 } from "@/lib/manager/format";
@@ -20,11 +21,9 @@ import type {
   BillSuggestionAmounts,
   BillSuggestionPo,
   DocumentDetail,
-  DocumentListItem,
   PaginatedResponse,
-  Party,
+  UnbilledDc,
 } from "@/lib/manager/types";
-import PartyPicker from "./PartyPicker";
 
 type AmountKey = "discount" | "freight";
 
@@ -71,6 +70,31 @@ function PoAmountBreakdown({
   );
 }
 
+const VISIBLE_UNBILLED_LINES = 3;
+
+function UnbilledLines({ dc }: { dc: UnbilledDc }) {
+  const shown = dc.unbilled_lines.slice(0, VISIBLE_UNBILLED_LINES);
+  const more = dc.unbilled_lines.length - shown.length;
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs text-steel">
+      <li className="font-semibold uppercase tracking-wide">To bill</li>
+      {shown.map((line) => (
+        <li key={line.dc_line_id}>
+          <span className="text-navy">{line.description}</span>:{" "}
+          {formatPrintQuantity(line.unbilled_quantity)} of{" "}
+          {formatPrintQuantity(line.delivered_quantity)}
+          {line.unit ? ` ${line.unit}` : ""}
+        </li>
+      ))}
+      {more > 0 && (
+        <li>
+          +{more} more {more === 1 ? "line" : "lines"}
+        </li>
+      )}
+    </ul>
+  );
+}
+
 const FIELD_ERROR_KEYS = [
   "date",
   "gst_rate",
@@ -81,18 +105,16 @@ const FIELD_ERROR_KEYS = [
 ];
 
 export default function CreateBillForm({
-  initialParty,
+  poId,
   initialDcId,
 }: {
-  initialParty: Party | null;
+  poId: number;
   initialDcId: number | null;
 }) {
   const router = useRouter();
   const formId = useId();
 
-  const [selectedParty, setSelectedParty] = useState<Party | null>(
-    initialParty
-  );
+  const [initialDcBilled, setInitialDcBilled] = useState(false);
   const [selectedDcIds, setSelectedDcIds] = useState<number[]>(() =>
     initialDcId ? [initialDcId] : []
   );
@@ -101,7 +123,7 @@ export default function CreateBillForm({
   const [dcPageSize, setDcPageSize] = useState<number | null>(null);
   const [dcState, setDcState] = useState<{
     key: string;
-    data: PaginatedResponse<DocumentListItem> | null;
+    data: PaginatedResponse<UnbilledDc> | null;
     error: string | null;
   }>({ key: "", data: null, error: null });
 
@@ -172,62 +194,48 @@ export default function CreateBillForm({
     };
   }, [suggestionKey]);
 
-  const dcKey = selectedParty ? `${selectedParty.id}|${dcPage}` : "";
-  const dcLoading = Boolean(selectedParty) && dcState.key !== dcKey;
+  const dcKey = String(dcPage);
+  const dcLoading = dcState.key !== dcKey;
   const dcData = dcState.key === dcKey ? dcState.data : null;
   const dcError = dcState.key === dcKey ? dcState.error : null;
 
   useEffect(() => {
-    if (!selectedParty) {
-      return;
-    }
     let cancelled = false;
-    const key = `${selectedParty.id}|${dcPage}`;
+    const key = String(dcPage);
     const qs = new URLSearchParams({
       type: "dc",
-      status: "finalized",
-      party: String(selectedParty.id),
+      po: String(poId),
       page: String(dcPage),
     });
 
-    apiFetch<PaginatedResponse<DocumentListItem>>(
-      `/api/documents?${qs.toString()}`
-    )
+    apiFetch<PaginatedResponse<UnbilledDc>>(`/api/documents?${qs.toString()}`)
       .then((res) => {
         if (cancelled) return;
         setDcState({ key, data: res, error: null });
         if (res.next && res.results.length > 0) {
           setDcPageSize(res.results.length);
         }
+        if (
+          initialDcId !== null &&
+          !res.next &&
+          !res.previous &&
+          !res.results.some((dc) => dc.id === initialDcId)
+        ) {
+          setInitialDcBilled(true);
+          setSelectedDcIds((prev) => prev.filter((id) => id !== initialDcId));
+        }
       })
       .catch((err) => {
         if (cancelled) return;
         const msg =
-          err instanceof ApiError
-            ? err.detail
-            : "Unable to load finalized DCs.";
+          err instanceof ApiError ? err.detail : "Unable to load the PO's DCs.";
         setDcState({ key, data: null, error: msg });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [selectedParty, dcPage]);
-
-  function handleSelectParty(party: Party) {
-    setUserEdited(true);
-    setSelectedParty(party);
-    setSelectedDcIds([]);
-    setDcPage(1);
-    setFormError(null);
-  }
-
-  function handleClearParty() {
-    setUserEdited(true);
-    setSelectedParty(null);
-    setSelectedDcIds([]);
-    setDcPage(1);
-  }
+  }, [poId, dcPage, initialDcId]);
 
   function toggleDc(id: number) {
     setSelectedDcIds((prev) =>
@@ -354,103 +362,99 @@ export default function CreateBillForm({
       </div>
 
       <section className="rounded-lg border border-gray-200 bg-white p-6 space-y-5">
-        <h2 className="font-heading text-lg font-semibold text-navy">
-          Customer &amp; Delivery Challans
-        </h2>
-
-        <div className="max-w-md">
-          <PartyPicker
-            inputId={`${formId}-party`}
-            selectedParty={selectedParty}
-            onSelectParty={handleSelectParty}
-            onClearParty={handleClearParty}
-          />
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-heading text-lg font-semibold text-navy">
+            Delivery Challans to Bill
+          </h2>
+          <span className="text-xs text-steel">
+            {selectedDcIds.length} selected
+          </span>
         </div>
 
-        {selectedParty && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-navy">
-                Finalized Delivery Challans
-              </p>
-              <span className="text-xs text-steel">
-                {selectedDcIds.length} selected
-              </span>
-            </div>
+        {initialDcBilled && (
+          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            The DC you came from has nothing left to bill.
+          </div>
+        )}
 
-            {dcLoading && (
-              <p className="text-sm text-steel">
-                Loading finalized DCs...
-              </p>
-            )}
+        {dcLoading && (
+          <p className="text-sm text-steel">Loading DCs...</p>
+        )}
 
-            {!dcLoading && dcError && (
-              <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                {dcError}
-              </div>
-            )}
+        {!dcLoading && dcError && (
+          <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            {dcError}
+          </div>
+        )}
 
-            {!dcLoading && !dcError && dcData && dcData.results.length === 0 && (
-              <p className="text-sm text-steel">
-                No finalized DCs found for this customer.
-              </p>
-            )}
+        {!dcLoading && !dcError && dcData && dcData.results.length === 0 && (
+          <p className="text-sm text-steel">
+            Every DC on this PO has been billed.
+          </p>
+        )}
 
-            {!dcLoading && !dcError && dcData && dcData.results.length > 0 && (
-              <div className="rounded border border-gray-200 divide-y divide-gray-200">
-                {dcData.results.map((dc) => {
-                  const checked = selectedDcIds.includes(dc.id);
-                  return (
-                    <label
-                      key={dc.id}
-                      className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm hover:bg-mist/50 cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleDc(dc.id)}
-                          className="h-4 w-4 rounded border-gray-300 text-brand"
-                        />
-                        <span className="font-medium text-navy">
-                          {formatDocNumber(dc.number, dc.revision)}
-                        </span>
+        {!dcLoading && !dcError && dcData && dcData.results.length > 0 && (
+          <div className="rounded border border-gray-200 divide-y divide-gray-200">
+            {dcData.results.map((dc) => {
+              const checked = selectedDcIds.includes(dc.id);
+              return (
+                <label
+                  key={dc.id}
+                  className="flex items-start gap-3 px-4 py-3 text-sm hover:bg-mist/50 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDc(dc.id)}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+                      <span className="font-medium text-navy">
+                        DC {formatDocNumber(dc.number, dc.revision)}
                       </span>
-                      <span className="flex items-center gap-4 text-steel">
-                        {dc.total_quantity && (
-                          <span>Qty: {dc.total_quantity}</span>
-                        )}
-                        <span>{formatDate(dc.date)}</span>
+                      <span className="text-steel">{formatDate(dc.date)}</span>
+                      <span className="text-steel">
+                        PO {dc.po.number}
+                        {dc.po.customer_po_number
+                          ? ` · Customer PO ${dc.po.customer_po_number}`
+                          : ""}
                       </span>
-                    </label>
-                  );
-                })}
-
-                {(dcData.previous || dcData.next) && (
-                  <div className="px-4 py-2.5 flex items-center justify-between text-xs text-steel bg-mist/40">
-                    <span>
-                      Page {dcPage} of {totalPages}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!dcData.previous || dcPage <= 1}
-                        onClick={() => setDcPage((p) => Math.max(1, p - 1))}
-                        className="rounded border border-gray-300 bg-white px-2.5 py-1 font-medium text-navy hover:bg-mist disabled:opacity-50"
-                      >
-                        Previous
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!dcData.next}
-                        onClick={() => setDcPage((p) => p + 1)}
-                        className="rounded border border-gray-300 bg-white px-2.5 py-1 font-medium text-navy hover:bg-mist disabled:opacity-50"
-                      >
-                        Next
-                      </button>
-                    </div>
-                  </div>
-                )}
+                    {dc.items_summary && (
+                      <span className="mt-0.5 block text-steel">
+                        {dc.items_summary}
+                      </span>
+                    )}
+                    <UnbilledLines dc={dc} />
+                  </span>
+                </label>
+              );
+            })}
+
+            {(dcData.previous || dcData.next) && (
+              <div className="px-4 py-2.5 flex items-center justify-between text-xs text-steel bg-mist/40">
+                <span>
+                  Page {dcPage} of {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!dcData.previous || dcPage <= 1}
+                    onClick={() => setDcPage((p) => Math.max(1, p - 1))}
+                    className="rounded border border-gray-300 bg-white px-2.5 py-1 font-medium text-navy hover:bg-mist disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!dcData.next}
+                    onClick={() => setDcPage((p) => p + 1)}
+                    className="rounded border border-gray-300 bg-white px-2.5 py-1 font-medium text-navy hover:bg-mist disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
           </div>

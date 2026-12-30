@@ -197,7 +197,7 @@ export default function DocumentsList({ userRole }: { userRole: string }) {
                 href="/manager/documents/create-bill"
                 className="rounded border border-brand bg-white px-4 py-1.5 text-sm font-medium text-brand hover:bg-mist transition-colors text-center whitespace-nowrap"
               >
-                New bill from DCs
+                New bill
               </Link>
             )}
             {canCreate && (

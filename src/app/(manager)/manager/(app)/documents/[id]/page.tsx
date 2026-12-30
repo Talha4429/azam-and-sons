@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, serverApiFetch } from "@/lib/server-api";
+import { fetchAllPages } from "@/lib/manager/fetch-all";
 import {
   formatDate,
   formatDocNumber,
@@ -8,8 +9,14 @@ import {
   formatMoney,
   getStatusBadge,
 } from "@/lib/manager/format";
-import type { DocumentDetail } from "@/lib/manager/types";
+import type {
+  DeliverableLine,
+  DocumentDetail,
+  PaginatedResponse,
+  UnbilledDc,
+} from "@/lib/manager/types";
 import DocumentActions from "@/components/manager/DocumentActions";
+import CaseDocumentsBar from "@/components/manager/CaseDocumentsBar";
 
 export default async function ManagerDocumentDetailPage({
   params,
@@ -43,6 +50,30 @@ export default async function ManagerDocumentDetailPage({
   const badge = getStatusBadge(doc.status);
   const isPo = doc.document_type === "po";
   const showPrices = doc.document_type !== "dc";
+  const isFinalized = doc.status === "finalized";
+  const poId = isPo ? doc.id : (doc.references.pos[0]?.id ?? null);
+
+  let deliveryComplete = false;
+  let hasUnbilled = false;
+
+  if (isFinalized && isPo) {
+    const [deliverableRes, unbilledRes] = await Promise.all([
+      serverApiFetch<DeliverableLine[]>(`/api/documents/${doc.id}/deliverable/`),
+      serverApiFetch<PaginatedResponse<UnbilledDc>>(
+        `/api/documents/?type=dc&po=${doc.id}`
+      ),
+    ]);
+    deliveryComplete =
+      deliverableRes.ok &&
+      !deliverableRes.data.some((line) => /[1-9]/.test(line.remaining_quantity));
+    hasUnbilled = unbilledRes.ok && unbilledRes.data.count > 0;
+  } else if (isFinalized && doc.document_type === "dc" && poId !== null) {
+    const unbilledRes = await fetchAllPages<UnbilledDc>(
+      `/api/documents/?type=dc&po=${poId}`
+    );
+    hasUnbilled =
+      unbilledRes.ok && unbilledRes.data.some((dc) => dc.id === doc.id);
+  }
 
   const postedBy =
     doc.posted_by_username ??
@@ -105,6 +136,8 @@ export default async function ManagerDocumentDetailPage({
         </Link>
       </div>
 
+      <CaseDocumentsBar documents={doc.case_documents ?? []} />
+
       <section className="rounded-lg border border-gray-200 bg-white p-6 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 pb-4">
           <div>
@@ -132,6 +165,9 @@ export default async function ManagerDocumentDetailPage({
           status={doc.status}
           isPosted={Boolean(doc.posted_at)}
           userRole={userRole}
+          poId={poId}
+          deliveryComplete={deliveryComplete}
+          hasUnbilled={hasUnbilled}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
@@ -326,51 +362,6 @@ export default async function ManagerDocumentDetailPage({
           <p className="text-sm text-steel whitespace-pre-wrap">
             {doc.terms_text}
           </p>
-        </section>
-      )}
-
-      {(doc.parent || (doc.children && doc.children.length > 0)) && (
-        <section className="rounded-lg border border-gray-200 bg-white p-6 space-y-4">
-          <h2 className="font-heading text-lg font-semibold text-navy">
-            Related Documents
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            {doc.parent && (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-steel">
-                  Parent Document
-                </p>
-                <Link
-                  href={`/manager/documents/${doc.parent.id}`}
-                  className="mt-1 inline-block font-medium text-brand hover:text-brand-dark hover:underline"
-                >
-                  {formatDocType(doc.parent.document_type)}{" "}
-                  {formatDocNumber(doc.parent.number, doc.parent.revision)}
-                </Link>
-              </div>
-            )}
-
-            {doc.children && doc.children.length > 0 && (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-steel">
-                  Child Documents
-                </p>
-                <ul className="mt-1 space-y-1">
-                  {doc.children.map((child) => (
-                    <li key={child.id}>
-                      <Link
-                        href={`/manager/documents/${child.id}`}
-                        className="font-medium text-brand hover:text-brand-dark hover:underline"
-                      >
-                        {formatDocType(child.document_type)}{" "}
-                        {formatDocNumber(child.number, child.revision)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
         </section>
       )}
 

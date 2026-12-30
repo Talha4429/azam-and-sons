@@ -380,6 +380,7 @@ export default function DocumentForm({
   const customerPoNumError = firstErrorText(fieldErrors.customer_po_number);
   const customerPoDateError = firstErrorText(fieldErrors.customer_po_date);
   const projectError = firstErrorText(fieldErrors.project);
+  const showProject = projects.length > 0 || Boolean(initialDocument?.project);
   const discountError = firstErrorText(fieldErrors.discount);
   const notesError = firstErrorText(fieldErrors.notes);
 
@@ -467,34 +468,40 @@ export default function DocumentForm({
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor={`${formId}-project`}
-              className="block text-sm font-medium text-navy"
-            >
-              Project
-            </label>
-            <select
-              id={`${formId}-project`}
-              value={projectId}
-              aria-invalid={Boolean(projectError)}
-              onChange={(e) => {
-                setProjectId(e.target.value);
-                markDirty();
-              }}
-              className="mt-1.5 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-navy"
-            >
-              <option value="">None</option>
-              {projects.map((project) => (
-                <option key={project.id} value={String(project.id)}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-            {projectError && (
-              <p className="mt-1 text-xs text-red-700">{projectError}</p>
-            )}
-          </div>
+          {showProject && (
+            <div>
+              <label
+                htmlFor={`${formId}-project`}
+                className="block text-sm font-medium text-navy"
+              >
+                Project (optional)
+              </label>
+              <select
+                id={`${formId}-project`}
+                value={projectId}
+                aria-invalid={Boolean(projectError)}
+                aria-describedby={`${formId}-project-hint`}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  markDirty();
+                }}
+                className="mt-1.5 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-navy"
+              >
+                <option value="">None</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={String(project.id)}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+              <p id={`${formId}-project-hint`} className="mt-1 text-xs text-steel">
+                Only if this order belongs to a named job or site of the customer.
+              </p>
+              {projectError && (
+                <p className="mt-1 text-xs text-red-700">{projectError}</p>
+              )}
+            </div>
+          )}
 
           {documentType === "quotation" ? (
             <>
