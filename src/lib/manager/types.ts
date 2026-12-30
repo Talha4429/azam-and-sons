@@ -99,7 +99,7 @@ export interface DocumentLineProgress {
 export interface DocumentLine {
   id: number;
   line_no: number;
-  item?: number | null;
+  item?: LineItemRef | null;
   description: string;
   quantity: string;
   unit: number | null;
@@ -253,6 +253,14 @@ export interface Item {
   category: number | null;
   default_unit: number | null;
   is_active: boolean;
+  picture_url: string | null;
+  thumbnail_url: string | null;
+}
+
+export interface LineItemRef {
+  id: number;
+  name: string;
+  thumbnail_url: string | null;
 }
 
 export interface Unit {

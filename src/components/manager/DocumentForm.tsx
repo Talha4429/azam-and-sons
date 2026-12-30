@@ -15,15 +15,19 @@ import {
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type {
   DocumentDetail,
+  Item,
+  LineItemRef,
   Party,
   Project,
   Unit,
 } from "@/lib/manager/types";
 import PartyPicker from "./PartyPicker";
+import ItemPicker from "./ItemPicker";
 
 interface LineDraft {
   key: string;
   id?: number;
+  item: LineItemRef | null;
   description: string;
   quantity: string;
   unit: string;
@@ -42,6 +46,7 @@ function findDefaultUnitId(units: Unit[]): string {
 function createEmptyLine(key: string, defaultUnitId: string): LineDraft {
   return {
     key,
+    item: null,
     description: "",
     quantity: "",
     unit: defaultUnitId,
@@ -61,7 +66,7 @@ const FIELD_ERROR_KEYS = [
   "discount",
   "notes",
 ];
-const LINE_ERROR_KEYS = ["description", "quantity", "unit", "rate"];
+const LINE_ERROR_KEYS = ["item", "description", "quantity", "unit", "rate"];
 
 export default function DocumentForm({
   mode,
@@ -140,6 +145,7 @@ export default function DocumentForm({
       return initialDocument.lines.map((line, index) => ({
         key: `existing-${line.id}-${index}`,
         id: line.id,
+        item: line.item ?? null,
         description: line.description,
         quantity: line.quantity,
         unit:
@@ -209,6 +215,27 @@ export default function DocumentForm({
       return copy;
     });
     markDirty();
+  }
+
+  function handleSelectItem(index: number, item: Item) {
+    const line = lines[index];
+    const patch: Partial<LineDraft> = {
+      item: { id: item.id, name: item.name, thumbnail_url: item.thumbnail_url },
+    };
+    if (item.default_unit) {
+      patch.unit = String(item.default_unit);
+    }
+    const description = line.description.trim();
+    if (!description || (line.item && description === line.item.name.trim())) {
+      patch.description = item.name;
+    }
+    updateLine(index, patch);
+
+    const target = descriptionRefs.current[index];
+    if (target) {
+      target.focus();
+      requestAnimationFrame(() => autoResizeTextarea(target));
+    }
   }
 
   function addLine(focusNewRow = false) {
@@ -304,6 +331,7 @@ export default function DocumentForm({
 
     const payloadLines = lines.map((line) => {
       const item: Record<string, unknown> = {
+        item: line.item?.id ?? null,
         description: line.description.trim(),
         quantity: line.quantity.trim(),
         unit: line.unit ? Number(line.unit) : null,
@@ -676,18 +704,20 @@ export default function DocumentForm({
             <thead className="bg-mist border-b border-gray-200 text-xs uppercase tracking-wide text-steel">
               <tr>
                 <th className="px-3 py-3 font-semibold w-12">S/NO</th>
-                <th className="px-3 py-3 font-semibold min-w-64">
+                <th className="px-3 py-3 font-semibold w-48">Item</th>
+                <th className="px-3 py-3 font-semibold min-w-56">
                   Description *
                 </th>
                 <th className="px-3 py-3 font-semibold w-28">Quantity *</th>
-                <th className="px-3 py-3 font-semibold w-32">Unit</th>
-                <th className="px-3 py-3 font-semibold w-32">Rate *</th>
+                <th className="px-3 py-3 font-semibold w-28">Unit</th>
+                <th className="px-3 py-3 font-semibold w-28">Rate *</th>
                 <th className="px-3 py-3 font-semibold w-20">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {lines.map((line, index) => {
                 const rowErr = lineErrors[index] ?? {};
+                const itemErr = firstErrorText(rowErr.item);
                 const descErr = firstErrorText(rowErr.description);
                 const qtyErr = firstErrorText(rowErr.quantity);
                 const unitErr = firstErrorText(rowErr.unit);
@@ -697,6 +727,18 @@ export default function DocumentForm({
                   <tr key={line.key} className="align-top">
                     <td className="px-3 py-3 text-steel font-medium">
                       {index + 1}
+                    </td>
+
+                    <td className="px-3 py-2">
+                      <ItemPicker
+                        inputId={`${formId}-line-${index}-item`}
+                        label={`Line ${index + 1} item`}
+                        selectedItem={line.item}
+                        units={units}
+                        onSelect={(item) => handleSelectItem(index, item)}
+                        onClear={() => updateLine(index, { item: null })}
+                        error={itemErr}
+                      />
                     </td>
 
                     <td className="px-3 py-2">

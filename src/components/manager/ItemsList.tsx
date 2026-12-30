@@ -11,6 +11,7 @@ import type {
   Unit,
 } from "@/lib/manager/types";
 import PaginationControls from "@/components/manager/PaginationControls";
+import ItemThumbnail from "@/components/manager/ItemThumbnail";
 
 const ACTIVE_OPTIONS = [
   { value: "", label: "All" },
@@ -280,12 +281,15 @@ export default function ItemsList({
                     className="hover:bg-mist/50 transition-colors"
                   >
                     <td className="px-4 py-3 font-medium text-navy">
-                      <Link
-                        href={`/manager/masters/items/${item.id}/edit`}
-                        className="text-brand hover:text-brand-dark hover:underline"
-                      >
-                        {item.name}
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <ItemThumbnail url={item.thumbnail_url} />
+                        <Link
+                          href={`/manager/masters/items/${item.id}/edit`}
+                          className="text-brand hover:text-brand-dark hover:underline"
+                        >
+                          {item.name}
+                        </Link>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-steel">
                       {item.category

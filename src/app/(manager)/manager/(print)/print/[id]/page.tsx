@@ -13,6 +13,7 @@ import {
 import type {
   CompanyProfile,
   DocumentDetail,
+  DocumentLine,
   DocumentReferenceItem,
   DocumentType,
 } from "@/lib/manager/types";
@@ -24,6 +25,17 @@ const TITLE_MAP: Record<DocumentType, string> = {
   dc: "Delivery Challan",
   bill: "Bill",
 };
+
+const SHOW_ITEM_NAME_ON_DC_PRINT = true;
+
+function DcPrintItemName({ line }: { line: DocumentLine }) {
+  if (!SHOW_ITEM_NAME_ON_DC_PRINT || !line.item) return null;
+  return (
+    <div className="mt-0.5 text-[10px] leading-tight whitespace-normal">
+      {line.item.name}
+    </div>
+  );
+}
 
 function joinRefValues(
   items: DocumentReferenceItem[],
@@ -483,6 +495,7 @@ export default async function ManagerPrintPage({
                   </td>
                   <td className="border border-black px-2 py-1 text-left whitespace-pre-wrap align-top">
                     {line.description}
+                    {isDc && <DcPrintItemName line={line} />}
                   </td>
                   <td className="border border-black px-2 py-1 text-right align-top whitespace-nowrap">
                     {formatPrintQuantity(line.quantity)}

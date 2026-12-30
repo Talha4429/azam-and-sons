@@ -17,6 +17,7 @@ import type {
 } from "@/lib/manager/types";
 import DocumentActions from "@/components/manager/DocumentActions";
 import CaseDocumentsBar from "@/components/manager/CaseDocumentsBar";
+import { LineItemName } from "@/components/manager/ItemThumbnail";
 
 export default async function ManagerDocumentDetailPage({
   params,
@@ -286,8 +287,9 @@ export default async function ManagerDocumentDetailPage({
                     <td className="px-4 py-3 text-steel whitespace-nowrap">
                       {line.line_no ?? index + 1}
                     </td>
-                    <td className="px-4 py-3 text-navy whitespace-pre-wrap">
-                      {line.description}
+                    <td className="px-4 py-3 text-navy">
+                      <div className="whitespace-pre-wrap">{line.description}</div>
+                      <LineItemName item={line.item} />
                     </td>
                     <td className="px-4 py-3 text-right text-navy whitespace-nowrap">
                       {line.quantity}

@@ -11,10 +11,12 @@ import {
 } from "@/lib/api";
 import { firstErrorText, sanitizeDecimal } from "@/lib/manager/format";
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
-import type { DocumentDetail } from "@/lib/manager/types";
+import type { DocumentDetail, LineItemRef } from "@/lib/manager/types";
+import { LineItemName } from "./ItemThumbnail";
 
 interface DcLineDraft {
   id: number;
+  item: LineItemRef | null;
   description: string;
   quantity: string;
   unitName: string;
@@ -44,6 +46,7 @@ export default function DcEditForm({
   const [lines, setLines] = useState<DcLineDraft[]>(() =>
     initialDocument.lines.map((line) => ({
       id: line.id,
+      item: line.item ?? null,
       description: line.description,
       quantity: line.quantity,
       unitName: line.unit_name || "—",
@@ -374,6 +377,7 @@ export default function DcEditForm({
                       {descErr && (
                         <p className="mt-1 text-xs text-red-700">{descErr}</p>
                       )}
+                      <LineItemName item={line.item} />
                     </td>
 
                     <td className="px-3 py-2">

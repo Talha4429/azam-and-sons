@@ -1,12 +1,17 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, type FieldErrors } from "@/lib/api";
-import { firstErrorText } from "@/lib/manager/format";
+import { errorBanner, firstErrorText } from "@/lib/manager/format";
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
 import type { Item, ItemCategory, Unit } from "@/lib/manager/types";
+import ItemThumbnail from "./ItemThumbnail";
+
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+const FIELD_ERROR_KEYS = ["name", "picture"];
 
 export default function ItemForm({
   mode,
@@ -32,6 +37,21 @@ export default function ItemForm({
     initialItem?.default_unit ? String(initialItem.default_unit) : ""
   );
   const [isActive, setIsActive] = useState(initialItem?.is_active ?? true);
+  const [pictureFile, setPictureFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [removePicture, setRemovePicture] = useState(false);
+  const pictureInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const savedPictureUrl = removePicture
+    ? null
+    : initialItem?.thumbnail_url ?? initialItem?.picture_url ?? null;
+  const shownPictureUrl = previewUrl ?? savedPictureUrl;
 
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -42,6 +62,49 @@ export default function ItemForm({
 
   function markDirty() {
     if (!isDirty) setIsDirty(true);
+  }
+
+  function clearPictureError() {
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.picture;
+      return next;
+    });
+  }
+
+  function handlePictureChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!PICTURE_TYPES.includes(file.type)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        picture: "The picture must be a JPEG, PNG or WebP image.",
+      }));
+      return;
+    }
+    if (file.size > PICTURE_MAX_BYTES) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        picture: "The picture must be 5 MB or smaller.",
+      }));
+      return;
+    }
+    clearPictureError();
+    setPictureFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    markDirty();
+  }
+
+  function handleRemovePicture() {
+    clearPictureError();
+    if (pictureFile) {
+      setPictureFile(null);
+      setPreviewUrl(null);
+    } else {
+      setRemovePicture(true);
+    }
+    markDirty();
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -65,24 +128,41 @@ export default function ItemForm({
       is_active: isActive,
     };
 
+    let body: unknown = payload;
+    if (pictureFile) {
+      const form = new FormData();
+      form.append("name", payload.name);
+      form.append("category", categoryId);
+      form.append("default_unit", defaultUnitId);
+      form.append("is_active", String(isActive));
+      form.append("picture", pictureFile);
+      body = form;
+    }
+
     try {
       if (mode === "create") {
         await apiFetch<Item>("/api/items", {
           method: "POST",
-          body: payload,
+          body,
         });
       } else if (initialItem) {
         await apiFetch<Item>(`/api/items/${initialItem.id}`, {
           method: "PUT",
-          body: payload,
+          body,
         });
+        if (removePicture && !pictureFile && initialItem.picture_url) {
+          await apiFetch<Item>(`/api/items/${initialItem.id}/remove-picture`, {
+            method: "POST",
+            body: {},
+          });
+        }
       }
       setIsDirty(false);
       router.push("/manager/masters/items");
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setFormError(err.detail);
+        setFormError(errorBanner(err, FIELD_ERROR_KEYS));
         if (err.errors) {
           setFieldErrors(err.errors);
         }
@@ -95,6 +175,7 @@ export default function ItemForm({
   }
 
   const nameError = firstErrorText(fieldErrors.name);
+  const pictureError = firstErrorText(fieldErrors.picture);
   const categoryName =
     categories.find((c) => String(c.id) === categoryId)?.name ?? "—";
   const unitName = (() => {
@@ -217,6 +298,71 @@ export default function ItemForm({
             ) : (
               <p className="mt-1.5 text-sm text-navy">{unitName}</p>
             )}
+          </div>
+
+          <div className="md:col-span-2">
+            <p className="block text-sm font-medium text-navy">Picture</p>
+            <div className="mt-1.5 flex flex-wrap items-start gap-4">
+              {shownPictureUrl ? (
+                <ItemThumbnail url={shownPictureUrl} alt={name} size="lg" />
+              ) : (
+                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded border border-dashed border-gray-300 bg-mist text-xs text-steel">
+                  No picture
+                </div>
+              )}
+              {canWrite && (
+                <div className="space-y-2">
+                  <input
+                    ref={pictureInputRef}
+                    id={`${formId}-picture`}
+                    type="file"
+                    accept={PICTURE_TYPES.join(",")}
+                    disabled={saving}
+                    onChange={handlePictureChange}
+                    className="hidden"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => pictureInputRef.current?.click()}
+                      aria-describedby={`${formId}-picture-hint${
+                        pictureError ? ` ${formId}-picture-err` : ""
+                      }`}
+                      className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-navy hover:bg-mist transition-colors disabled:opacity-60"
+                    >
+                      {shownPictureUrl ? "Replace picture" : "Choose picture"}
+                    </button>
+                    {shownPictureUrl && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleRemovePicture}
+                        className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors disabled:opacity-60"
+                      >
+                        Remove picture
+                      </button>
+                    )}
+                  </div>
+                  <p id={`${formId}-picture-hint`} className="text-xs text-steel">
+                    JPEG, PNG or WebP, up to 5 MB.
+                    {pictureFile &&
+                      ` New picture: ${pictureFile.name}, saved when you save the item.`}
+                    {removePicture &&
+                      !pictureFile &&
+                      " The picture will be removed when you save the item."}
+                  </p>
+                  {pictureError && (
+                    <p
+                      id={`${formId}-picture-err`}
+                      className="text-xs text-red-700"
+                    >
+                      {pictureError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

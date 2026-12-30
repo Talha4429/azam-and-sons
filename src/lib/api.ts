@@ -113,7 +113,8 @@ export async function apiFetch<T>(
   const headers = new Headers(customHeaders);
   headers.set("Accept", "application/json");
 
-  if (body !== undefined) {
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -131,7 +132,11 @@ export async function apiFetch<T>(
     method: upperMethod,
     headers,
     credentials: "include",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: isFormData
+      ? body
+      : body !== undefined
+        ? JSON.stringify(body)
+        : undefined,
   });
 
   if (response.status === 204) {

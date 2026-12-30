@@ -17,10 +17,12 @@ import {
   sanitizeDecimal,
 } from "@/lib/manager/format";
 import { useUnsavedChanges } from "@/lib/manager/useUnsavedChanges";
-import type { DocumentDetail } from "@/lib/manager/types";
+import type { DocumentDetail, LineItemRef } from "@/lib/manager/types";
+import { LineItemName } from "./ItemThumbnail";
 
 interface BillLineDraft {
   id: number;
+  item: LineItemRef | null;
   description: string;
   quantity: string;
   unitName: string;
@@ -66,6 +68,7 @@ export default function BillEditForm({
   const [lines, setLines] = useState<BillLineDraft[]>(() =>
     initialDocument.lines.map((line) => ({
       id: line.id,
+      item: line.item ?? null,
       description: line.description,
       quantity: line.quantity,
       unitName: line.unit_name || "—",
@@ -489,6 +492,7 @@ export default function BillEditForm({
                       {descErr && (
                         <p className="mt-1 text-xs text-red-700">{descErr}</p>
                       )}
+                      <LineItemName item={line.item} />
                     </td>
 
                     <td className="px-3 py-2">
