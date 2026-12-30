@@ -137,7 +137,7 @@ export default function CompanyForm({
               htmlFor={`${formId}-name`}
               className="block text-sm font-medium text-navy"
             >
-              Company Name *
+              Company Name{canWrite && " *"}
             </label>
             {canWrite ? (
               <>

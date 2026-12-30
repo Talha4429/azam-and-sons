@@ -228,6 +228,10 @@ export function sanitizeDecimal(value: string): string {
   );
 }
 
+export function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export function firstErrorText(
   val: string | string[] | undefined
 ): string | null {

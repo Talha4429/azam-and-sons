@@ -492,7 +492,10 @@ export default function BillEditForm({
                       {descErr && (
                         <p className="mt-1 text-xs text-red-700">{descErr}</p>
                       )}
-                      <LineItemName item={line.item} />
+                      <LineItemName
+                        item={line.item}
+                        description={line.description}
+                      />
                     </td>
 
                     <td className="px-3 py-2">

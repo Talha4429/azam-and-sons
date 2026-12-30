@@ -1,3 +1,4 @@
+import { sameText } from "@/lib/manager/format";
 import type { LineItemRef } from "@/lib/manager/types";
 
 const SIZES = {
@@ -31,8 +32,14 @@ export default function ItemThumbnail({
   );
 }
 
-export function LineItemName({ item }: { item?: LineItemRef | null }) {
-  if (!item) return null;
+export function LineItemName({
+  item,
+  description,
+}: {
+  item?: LineItemRef | null;
+  description: string;
+}) {
+  if (!item || sameText(item.name, description)) return null;
   return (
     <div className="mt-1 flex items-center gap-1.5 text-xs text-steel">
       {item.thumbnail_url && <ItemThumbnail url={item.thumbnail_url} size="xs" />}

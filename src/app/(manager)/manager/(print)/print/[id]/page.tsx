@@ -9,6 +9,7 @@ import {
   formatMoney,
   formatPrintDate,
   formatPrintQuantity,
+  sameText,
 } from "@/lib/manager/format";
 import type {
   CompanyProfile,
@@ -29,7 +30,13 @@ const TITLE_MAP: Record<DocumentType, string> = {
 const SHOW_ITEM_NAME_ON_DC_PRINT = true;
 
 function DcPrintItemName({ line }: { line: DocumentLine }) {
-  if (!SHOW_ITEM_NAME_ON_DC_PRINT || !line.item) return null;
+  if (
+    !SHOW_ITEM_NAME_ON_DC_PRINT ||
+    !line.item ||
+    sameText(line.item.name, line.description)
+  ) {
+    return null;
+  }
   return (
     <div className="mt-0.5 text-[10px] leading-tight whitespace-normal">
       {line.item.name}
@@ -76,10 +83,13 @@ export async function generateMetadata({
 
 export default async function ManagerPrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ pictures?: string }>;
 }) {
   const { id } = await params;
+  const { pictures } = await searchParams;
 
   const [docResult, companyResult] = await Promise.all([
     getDocument(id),
@@ -150,10 +160,18 @@ export default async function ManagerPrintPage({
   const hasFreight = Number(doc.freight) > 0;
   const itemColumnHeader =
     doc.document_type === "quotation" ? "DESCRIPTION" : "Item";
+  const canShowPictures =
+    doc.document_type === "quotation" &&
+    doc.lines.some((line) => line.item?.thumbnail_url);
+  const showPictures = canShowPictures && pictures === "1";
 
   return (
     <div>
-      <PrintToolbar documentId={doc.id} />
+      <PrintToolbar
+        documentId={doc.id}
+        canShowPictures={canShowPictures}
+        showPictures={showPictures}
+      />
 
       {isNonFinalized && (
         <div className="print:hidden w-full max-w-[210mm] mx-auto mb-3 rounded border border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">
@@ -494,7 +512,21 @@ export default async function ManagerPrintPage({
                     {line.line_no ?? index + 1}
                   </td>
                   <td className="border border-black px-2 py-1 text-left whitespace-pre-wrap align-top">
-                    {line.description}
+                    {showPictures && line.item?.thumbnail_url ? (
+                      <div className="flex items-start gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={line.item.thumbnail_url}
+                          alt=""
+                          loading="eager"
+                          fetchPriority="high"
+                          className="h-[22mm] w-[22mm] shrink-0 border border-black/40 bg-white object-contain"
+                        />
+                        <div className="min-w-0 flex-1">{line.description}</div>
+                      </div>
+                    ) : (
+                      line.description
+                    )}
                     {isDc && <DcPrintItemName line={line} />}
                   </td>
                   <td className="border border-black px-2 py-1 text-right align-top whitespace-nowrap">

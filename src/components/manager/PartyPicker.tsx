@@ -6,7 +6,7 @@ import type { PaginatedResponse, Party } from "@/lib/manager/types";
 
 export default function PartyPicker({
   inputId,
-  label = "Customer *",
+  label = "Customer",
   selectedParty,
   onSelectParty,
   onClearParty,
@@ -48,7 +48,7 @@ export default function PartyPicker({
     const trimmed = query.trim();
     const timer = setTimeout(() => {
       setSearching(true);
-      const qs = new URLSearchParams({ is_customer: "true" });
+      const qs = new URLSearchParams({ is_customer: "true", is_active: "true" });
       if (trimmed) {
         qs.set("search", trimmed);
       }
@@ -78,6 +78,7 @@ export default function PartyPicker({
         className="block text-sm font-medium text-navy"
       >
         {label}
+        {!readOnly && " *"}
       </label>
       {readOnly ? (
         <input

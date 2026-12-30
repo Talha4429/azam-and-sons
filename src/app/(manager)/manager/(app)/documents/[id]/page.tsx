@@ -289,7 +289,10 @@ export default async function ManagerDocumentDetailPage({
                     </td>
                     <td className="px-4 py-3 text-navy">
                       <div className="whitespace-pre-wrap">{line.description}</div>
-                      <LineItemName item={line.item} />
+                      <LineItemName
+                        item={line.item}
+                        description={line.description}
+                      />
                     </td>
                     <td className="px-4 py-3 text-right text-navy whitespace-nowrap">
                       {line.quantity}

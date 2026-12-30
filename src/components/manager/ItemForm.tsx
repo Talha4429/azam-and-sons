@@ -201,7 +201,7 @@ export default function ItemForm({
               htmlFor={`${formId}-name`}
               className="block text-sm font-medium text-navy"
             >
-              Name *
+              Name{canWrite && " *"}
             </label>
             {canWrite ? (
               <>

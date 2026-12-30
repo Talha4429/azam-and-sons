@@ -234,7 +234,7 @@ export default function PartyForm({
               htmlFor={`${formId}-name`}
               className="block text-sm font-medium text-navy"
             >
-              Name *
+              Name{canWrite && " *"}
             </label>
             {canWrite ? (
               <>
@@ -537,7 +537,7 @@ export default function PartyForm({
                       htmlFor={`${formId}-c-name-${contact.key}`}
                       className="block text-xs font-medium text-navy"
                     >
-                      Contact Name *
+                      Contact Name{canWrite && " *"}
                     </label>
                     {canWrite ? (
                       <input
