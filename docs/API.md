@@ -230,9 +230,22 @@ Ordered by `name`.
 Ordered by `name`. Note: item names are currently globally unique (case-insensitive) across all categories.
 - **Roles**: `GET` any authenticated user; `POST`/`PUT`/`PATCH` `admin` or `manager`.
 - **Query Params (`GET` list)**: `search` (substring on `name`), `category` (`int`), `is_active` (`true`/`1`/`yes` or `false`/`0`/`no`), `page`.
-- **Fields**: `id`, `name` (`string`, required, trimmed, CI-unique), `category` (`int|null`), `default_unit` (`int|null`), `is_active` (`bool`).
+- **Fields**: `id`, `name` (`string`, required, trimmed, CI-unique), `category` (`int|null`), `default_unit` (`int|null`), `is_active` (`bool`), `picture` (file, write-only, optional), `picture_url` (`string|null`, read-only), `thumbnail_url` (`string|null`, read-only).
+- **Pickers**: use `?is_active=true`. Without it, inactive items are listed too.
+- **Picture upload**: send the request as `multipart/form-data` with a `picture` file on `POST`, `PUT` or `PATCH`; a new file replaces the old one. JSON requests work as before and leave the picture alone. If `is_active` is left out of a form, a new item is active and an existing item is unchanged.
+  - Accepts JPEG, PNG and WebP up to 5 MB and 50 megapixels, judged by the file's contents, not its name or type. SVG, HEIC, GIF and damaged files are refused.
+  - Stored as WebP without metadata, turned the right way up, longest side at most 1600 px, with a 320 px thumbnail.
+  - URLs are relative (`/media/items/...`) and change whenever the picture is replaced.
+- **Picture errors**: `400` keyed on `picture`, e.g. `{"picture": ["The picture must be 5 MB or smaller."]}`.
+- **Deleting**: not supported; deactivate the item instead. An item used on any document line cannot be deleted, in Django admin either.
 - **Example (`POST /api/items/`)**:
-  Request: `{"name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true}` -> Response (`201`): `{"id": 1, "name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true}`
+  Request: `{"name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true}` -> Response (`201`): `{"id": 1, "name": "Ball Valve DN12", "category": 1, "default_unit": 1, "is_active": true, "picture_url": null, "thumbnail_url": null}`
+
+### `POST /api/items/{id}/remove-picture/`
+Removes the item's picture and thumbnail. Does nothing if there is no picture.
+- **Roles**: `admin` or `manager`.
+- **Request Body**: `{}` (empty).
+- **Response (`200`)**: The item, with `picture_url` and `thumbnail_url` `null`.
 
 ### `GET /api/units/`, `POST /api/units/`, `GET /api/units/{id}/`, `PUT /api/units/{id}/`, `PATCH /api/units/{id}/`
 Ordered by `name`. Units have no `is_active` field (create and rename only).
@@ -312,12 +325,13 @@ Creates a draft document, assigns a sequence number, copies party snapshot and d
   - `customer_po_number`, `customer_po_date` (optional, PO)
   - `bilty_number`, `bilty_date`, `bilty_through` (optional, DC)
   - `gst_invoice_number`, `gst_invoice_date` (optional, bill)
-  - `lines` (`array`, optional, default `[]`): each item has `description` (`string`, required), `quantity` (`string`, required), `line_no` (`int`, optional), `item` (`int|null`, optional), `unit` (`int|null`, optional), `rate` (`string|null`, optional), `packing` (`string`, optional).
+  - `lines` (`array`, optional, default `[]`): each item has `description` (`string`, required), `quantity` (`string`, required), `line_no` (`int`, optional), `item` (`int|null`, optional), `unit` (`int|null`, optional), `rate` (`string|null`, optional), `packing` (`string`, optional). `description` is the customer's wording and is never changed by `item`. An inactive item is a `400` keyed on `lines`.
 - **Response (`201`)**: Full document detail object.
 
 ### `GET /api/documents/{id}/`
 Returns full document detail including `lines`, `events`, `parent`, `children`, `references`, `case_documents`, and `progress` on PO lines.
 - **Roles**: Any authenticated user.
+- **Line `item`**: `{"id": 5, "name": "Ball Valve DN12", "thumbnail_url": "/media/items/thumbs/....webp"}`, or `null` for a free-text line. `thumbnail_url` is `null` if the item has no picture. The name and picture are the item's current ones, on finalized documents too. The item is copied from quotation to PO, DC and bill.
 - **`references` block**: Contains `quotations`, `pos`, and `dcs` arrays (ordered by `date`, then `number`; not included in list items). Each item has `id`, `number`, `revision`, `date`, `status`, `customer_po_number`, `customer_po_date` (`customer_po_*` are `null` except for POs). Ancestors are included regardless of status (e.g. `superseded` or `void`). For a `quotation`, all three arrays are empty; for a `po`, `quotations` is populated; for a `dc`, `quotations` and `pos` are populated; for a `bill`, all three are populated.
 - **`case_documents` list**: Every document in the same case, including this one (`is_current: true`). Use it for related documents; `references` lists only what this document was made from. Each item has the `references` item fields plus `document_type` and `is_current`.
   - A case is everything reachable through line links in both directions. A quotation with two POs is one case, and a bill covering DCs from two quotations joins both. Documents without linked lines, such as quotation revisions, are joined through `parent`.
@@ -332,6 +346,7 @@ Updates a draft document.
   - A line without an `id` creates a new line (allowed only on `quotation` and `po` drafts; refused with `400` on `dc` and `bill` drafts).
   - Existing lines whose `id` is omitted from the request are deleted.
   - An `id` belonging to another document is refused with `400`.
+  - On `quotation` and `po` drafts, leaving `item` out of an existing line keeps its item, and `null` clears it. An inactive item cannot be newly chosen, but a line that already has one can be saved.
   - On `dc` drafts only `description`, `quantity`, and `packing` may change; on `bill` drafts only `description`, `quantity`, and `rate` may change.
   - On `dc` and `bill` drafts, a line linked to a source line needs a quantity above zero. To drop an item, leave its line out instead of sending `0`.
   - Remaining lines are renumbered `line_no` `1..n` in the submitted order.
