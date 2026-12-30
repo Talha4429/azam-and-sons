@@ -268,9 +268,31 @@ Paginated list ordered by `-date`, `-id`.
   - `party`: party ID (`int`)
   - `date_from`: `YYYY-MM-DD` (`date >= date_from`)
   - `date_to`: `YYYY-MM-DD` (`date <= date_to`)
-  - `search`: case-insensitive match on `number` or `party_name`
+  - `search`: case-insensitive match on `number`, `party_name` or `customer_po_number`
+  - `has_unbilled_dcs`: `true`/`1`/`yes` returns only POs with a finalized DC that still has something to bill; `false`/`0`/`no` returns the other POs; any other value is a `400`. Works with `search` and the other filters.
+  - `po`: PO ID (`int`). Returns only that PO's finalized DCs that still have something to bill, with the extra fields below
   - `page`: page number
-- **Result Item Fields**: `id`, `document_type`, `number`, `revision`, `date`, `status`, `party`, `party_name`, `subtotal`, `discount`, `gst_rate`, `gst_amount`, `freight`, `total`.
+- **Result Item Fields**: `id`, `document_type`, `number`, `revision`, `date`, `status`, `party`, `party_name`, `customer_po_number` (`null` except for POs), `subtotal`, `discount`, `gst_rate`, `gst_amount`, `freight`, `total`.
+- **What counts as billed**: finalized bills only. A DC on a draft bill is still unbilled, so it and its PO stay listed.
+- **Extra fields with `po`** (e.g. `?type=dc&po=18`): `items_summary` and `unbilled_lines` cover only lines with something left to bill.
+  ```json
+  {
+    "po": {"id": 18, "number": "413-26", "customer_po_number": "123456"},
+    "items_summary": "Ball valve DN12, Gate valve 2 inch +3 more",
+    "unbilled_lines": [
+      {
+        "dc_line_id": 41,
+        "line_no": 1,
+        "description": "Ball valve DN12",
+        "unit": "Nos",
+        "delivered_quantity": "10.000",
+        "billed_quantity": "4.000",
+        "unbilled_quantity": "6.000"
+      }
+    ]
+  }
+  ```
+- **Errors**: `400` keyed on `po` if it is not a number or not the ID of a PO.
 
 ### `POST /api/documents/`
 Creates a draft document, assigns a sequence number, copies party snapshot and default active terms (if `terms_text` is omitted), and calculates totals.
@@ -294,9 +316,12 @@ Creates a draft document, assigns a sequence number, copies party snapshot and d
 - **Response (`201`)**: Full document detail object.
 
 ### `GET /api/documents/{id}/`
-Returns full document detail including `lines`, `events`, `parent`, `children`, `references`, and `progress` on PO lines.
+Returns full document detail including `lines`, `events`, `parent`, `children`, `references`, `case_documents`, and `progress` on PO lines.
 - **Roles**: Any authenticated user.
 - **`references` block**: Contains `quotations`, `pos`, and `dcs` arrays (ordered by `date`, then `number`; not included in list items). Each item has `id`, `number`, `revision`, `date`, `status`, `customer_po_number`, `customer_po_date` (`customer_po_*` are `null` except for POs). Ancestors are included regardless of status (e.g. `superseded` or `void`). For a `quotation`, all three arrays are empty; for a `po`, `quotations` is populated; for a `dc`, `quotations` and `pos` are populated; for a `bill`, all three are populated.
+- **`case_documents` list**: Every document in the same case, including this one (`is_current: true`). Use it for related documents; `references` lists only what this document was made from. Each item has the `references` item fields plus `document_type` and `is_current`.
+  - A case is everything reachable through line links in both directions. A quotation with two POs is one case, and a bill covering DCs from two quotations joins both. Documents without linked lines, such as quotation revisions, are joined through `parent`.
+  - Documents of every status are included. Order: quotation, PO, DC, bill; then `date`, number and `revision`.
 
 ### `PUT /api/documents/{id}/`, `PATCH /api/documents/{id}/`
 Updates a draft document.
@@ -554,6 +579,30 @@ Returns PO lines with remaining deliverable quantities using `delivered_quantity
     "pos": [],
     "dcs": []
   },
+  "case_documents": [
+    {
+      "id": 1,
+      "document_type": "quotation",
+      "number": "1-26",
+      "revision": 0,
+      "date": "2026-11-03",
+      "status": "finalized",
+      "customer_po_number": null,
+      "customer_po_date": null,
+      "is_current": true
+    },
+    {
+      "id": 2,
+      "document_type": "po",
+      "number": "1-26",
+      "revision": 0,
+      "date": "2026-11-19",
+      "status": "finalized",
+      "customer_po_number": "4400118815",
+      "customer_po_date": "2026-11-19",
+      "is_current": false
+    }
+  ],
   "lines": [
     {
       "id": 1,
