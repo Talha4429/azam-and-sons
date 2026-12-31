@@ -60,6 +60,8 @@ const FIELD_ERROR_KEYS = [
   "contact",
   "inquiry_reference",
   "inquiry_date",
+  "due_date",
+  "validity_days",
   "customer_po_number",
   "customer_po_date",
   "project",
@@ -123,6 +125,10 @@ export default function DocumentForm({
   );
   const [inquiryDate, setInquiryDate] = useState(
     initialDocument?.inquiry_date ?? ""
+  );
+  const [dueDate, setDueDate] = useState(initialDocument?.due_date ?? "");
+  const [validityDays, setValidityDays] = useState(
+    String(initialDocument?.validity_days ?? 15)
   );
   const [customerPoNumber, setCustomerPoNumber] = useState(
     initialDocument?.customer_po_number ?? ""
@@ -288,6 +294,15 @@ export default function DocumentForm({
       valid = false;
     }
 
+    if (documentType === "quotation") {
+      const days = Number(validityDays);
+      if (!/^\d+$/.test(validityDays) || days < 1 || days > 365) {
+        nextFieldErrors.validity_days =
+          "Enter a whole number of days from 1 to 365.";
+        valid = false;
+      }
+    }
+
     lines.forEach((line, idx) => {
       if (!line.description.trim()) {
         nextLineErrors[idx].description = "Description is required.";
@@ -355,6 +370,8 @@ export default function DocumentForm({
     if (documentType === "quotation") {
       body.inquiry_reference = inquiryReference.trim();
       body.inquiry_date = inquiryDate || null;
+      body.due_date = dueDate || null;
+      body.validity_days = Number(validityDays);
     } else {
       body.customer_po_number = customerPoNumber.trim();
       body.customer_po_date = customerPoDate || null;
@@ -405,6 +422,9 @@ export default function DocumentForm({
   const contactError = firstErrorText(fieldErrors.contact);
   const inquiryRefError = firstErrorText(fieldErrors.inquiry_reference);
   const inquiryDateError = firstErrorText(fieldErrors.inquiry_date);
+  const dueDateError = firstErrorText(fieldErrors.due_date);
+  const validityError = firstErrorText(fieldErrors.validity_days);
+  const dueDateEarly = Boolean(dueDate && date && dueDate < date);
   const customerPoNumError = firstErrorText(fieldErrors.customer_po_number);
   const customerPoDateError = firstErrorText(fieldErrors.customer_po_date);
   const projectError = firstErrorText(fieldErrors.project);
@@ -578,6 +598,76 @@ export default function DocumentForm({
                   <p className="mt-1 text-xs text-red-700">
                     {inquiryDateError}
                   </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${formId}-due-date`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Due Date
+                </label>
+                <input
+                  id={`${formId}-due-date`}
+                  type="date"
+                  value={dueDate}
+                  aria-invalid={Boolean(dueDateError)}
+                  onChange={(e) => {
+                    setDueDate(e.target.value);
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.due_date;
+                      return next;
+                    });
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                {dueDateError && (
+                  <p className="mt-1 text-xs text-red-700">{dueDateError}</p>
+                )}
+                {!dueDateError && dueDateEarly && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    The due date is earlier than the quotation date.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${formId}-validity`}
+                  className="block text-sm font-medium text-navy"
+                >
+                  Rates valid for (days) *
+                </label>
+                <input
+                  id={`${formId}-validity`}
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={validityDays}
+                  aria-invalid={Boolean(validityError)}
+                  aria-describedby={`${formId}-validity-hint`}
+                  onChange={(e) => {
+                    setValidityDays(e.target.value.replace(/\D/g, ""));
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.validity_days;
+                      return next;
+                    });
+                    markDirty();
+                  }}
+                  className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
+                />
+                <p
+                  id={`${formId}-validity-hint`}
+                  className="mt-1 text-xs text-steel"
+                >
+                  Used in the terms and conditions.
+                </p>
+                {validityError && (
+                  <p className="mt-1 text-xs text-red-700">{validityError}</p>
                 )}
               </div>
             </>

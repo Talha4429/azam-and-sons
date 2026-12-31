@@ -269,7 +269,7 @@ export default async function ManagerPrintPage({
           {doc.document_type === "quotation" && (
             <table className="w-full border-collapse border border-black text-center text-[10px]">
               <thead>
-                <tr className="font-bold uppercase">
+                <tr className="font-bold uppercase whitespace-nowrap">
                   <th className="border border-black px-2 py-1">QUOTATION #</th>
                   <th className="border border-black px-2 py-1">
                     QUOTATION DATE
@@ -278,6 +278,9 @@ export default async function ManagerPrintPage({
                   <th className="border border-black px-2 py-1">
                     INQUIRY DATE
                   </th>
+                  {doc.due_date && (
+                    <th className="border border-black px-2 py-1">DUE DATE</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -285,15 +288,20 @@ export default async function ManagerPrintPage({
                   <td className="border border-black px-2 py-1">
                     {formatDocNumber(doc.number, doc.revision)}
                   </td>
-                  <td className="border border-black px-2 py-1">
+                  <td className="border border-black px-2 py-1 whitespace-nowrap">
                     {formatPrintDate(doc.date)}
                   </td>
-                  <td className="border border-black px-2 py-1">
+                  <td className="border border-black px-2 py-1 [overflow-wrap:anywhere]">
                     {doc.inquiry_reference || ""}
                   </td>
-                  <td className="border border-black px-2 py-1">
+                  <td className="border border-black px-2 py-1 whitespace-nowrap">
                     {formatPrintDate(doc.inquiry_date)}
                   </td>
+                  {doc.due_date && (
+                    <td className="border border-black px-2 py-1 whitespace-nowrap">
+                      {formatPrintDate(doc.due_date)}
+                    </td>
+                  )}
                 </tr>
               </tbody>
             </table>

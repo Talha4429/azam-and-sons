@@ -88,6 +88,14 @@ export default async function ManagerDocumentDetailPage({
       label: "Inquiry Date",
       value: doc.inquiry_date ? formatDate(doc.inquiry_date) : null,
     },
+    {
+      label: "Due Date",
+      value: doc.due_date ? formatDate(doc.due_date) : null,
+    },
+    {
+      label: "Rates valid for",
+      value: doc.validity_days ? `${doc.validity_days} days` : null,
+    },
     { label: "Customer PO Number", value: doc.customer_po_number },
     {
       label: "Customer PO Date",

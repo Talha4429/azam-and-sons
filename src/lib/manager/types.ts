@@ -188,6 +188,8 @@ export interface DocumentDetail {
   notes?: string | null;
   inquiry_reference?: string | null;
   inquiry_date?: string | null;
+  due_date?: string | null;
+  validity_days?: number | null;
   customer_po_number?: string | null;
   customer_po_date?: string | null;
   bilty_number?: string | null;

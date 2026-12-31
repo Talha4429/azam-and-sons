@@ -229,8 +229,14 @@ export default function TermsManager({
                 setBody(e.target.value);
                 setIsDirty(true);
               }}
+              aria-describedby={`${formId}-body-hint`}
               className="mt-1.5 w-full rounded border border-gray-300 px-3 py-2 text-sm text-navy"
             />
+            <p id={`${formId}-body-hint`} className="mt-1 text-xs text-steel">
+              In quotation terms, {"{validity_days}"} is replaced by the
+              quotation&apos;s validity days. Type it exactly like that. Other
+              document types print it as typed.
+            </p>
           </div>
 
           <div className="space-y-2">
